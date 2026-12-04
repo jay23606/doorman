@@ -6,6 +6,9 @@
 
 - Drag rows by their handle to reorder browsers and profiles.
 - Rules skip the panel by link text, time or, on macOS, source app.
+- Linux: Snap and Flatpak Chromium browsers are listed (untested, none was run).
+- Linux: Doorman has its own icon.
+- Releases include a prebuilt Linux x86_64 tarball.
 
 ### Changed
 
@@ -19,6 +22,7 @@
 - Two links sent to Safari at once could share a window, losing one of them.
 - A busy Safari could wipe the remembered Safari profiles.
 - Safari profiles removed while it was closed drop out, with Full Disk Access.
+- Linux: a browser whose icon the theme lacks shows a generic browser icon.
 
 ## 0.2.0 - 2026-12-03
 
