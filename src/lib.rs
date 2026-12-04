@@ -7,6 +7,7 @@ mod chromium_avatar;
 pub mod chromium_profile;
 pub mod initial;
 pub mod launch;
+pub mod local_time;
 pub mod order;
 #[cfg(target_os = "macos")]
 pub mod safari;
