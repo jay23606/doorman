@@ -5,6 +5,7 @@
 ### Added
 
 - Drag rows by their handle to reorder browsers and profiles.
+- Rules on macOS that skip the panel, by time and source app; Option shows it.
 
 ### Changed
 
