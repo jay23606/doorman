@@ -54,7 +54,8 @@ pub fn rules_file() -> PathBuf {
 pub fn all_choices() -> Vec<Choice> {
     let home = env::var("HOME").unwrap_or_default();
     let app_support = app_support();
-    let mut choices = chromium::choices(Path::new("/Applications"), &app_support);
+    let applications = Path::new("/Applications");
+    let mut choices = chromium::choices(chromium::BROWSERS, applications, &app_support);
     let profiles = safari_profiles::profiles(&Path::new(&home).join(safari_profiles::DATABASE));
     let memory = app_support.join("Doorman/safari-profiles.json");
     choices.extend(safari::choices(&profiles, &memory));
@@ -66,9 +67,30 @@ pub fn all_choices() -> Vec<Choice> {
 /// new profiles show up without a restart.
 #[cfg(target_os = "linux")]
 pub fn all_choices() -> Vec<Choice> {
-    let mut choices = chromium::choices(Path::new("/usr/bin"), &config_dir());
+    let home = PathBuf::from(env::var_os("HOME").unwrap_or_default());
+    let packaged = chromium::choices(chromium::BROWSERS, Path::new("/usr/bin"), &config_dir());
+    let snaps = chromium::choices(chromium::SNAPS, Path::new("/snap/bin"), &home);
+    let found = [packaged, snaps, flatpak_choices(&home)];
+    let mut choices: Vec<_> = found.into_iter().flatten().collect();
     order::arrange(&mut choices, &order_file());
     choices
+}
+
+/// The Flatpak browsers installed for everyone, then those for this user.
+// shortcut: one installed both ways is listed twice.
+#[cfg(target_os = "linux")]
+fn flatpak_choices(home: &Path) -> Vec<Choice> {
+    let user_data = dir_from_env("XDG_DATA_HOME", home.join(".local/share"));
+    let system = PathBuf::from("/var/lib/flatpak/exports/bin");
+    let exports = [system, user_data.join("flatpak/exports/bin")];
+    let apps = home.join(".var/app");
+    let found = |bin: &PathBuf| chromium::choices(chromium::FLATPAKS, bin, &apps);
+    exports.iter().flat_map(found).collect()
+}
+
+#[cfg(target_os = "linux")]
+fn dir_from_env(variable: &str, fallback: PathBuf) -> PathBuf {
+    env::var_os(variable).map_or(fallback, PathBuf::from)
 }
 
 /// Keep the order of `choices` for the links to come.

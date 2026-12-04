@@ -46,7 +46,7 @@ fn headless_chrome(scratch: &Path) -> Target {
     } else {
         "/usr/bin"
     };
-    let found = chromium::choices(Path::new(applications), scratch);
+    let found = chromium::choices(chromium::BROWSERS, Path::new(applications), scratch);
     let chrome = found.into_iter().find(|choice| choice.browser == "Chrome");
     let mut target = chrome.expect("Chrome is not installed").target;
     let Target::Run { args, .. } = &mut target else {
