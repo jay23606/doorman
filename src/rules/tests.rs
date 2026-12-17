@@ -6,6 +6,7 @@ const MONDAY_NOON: Moment = Moment {
     weekday: 1,
     minute: 12 * 60,
 };
+const LINK: &str = "https://x.y";
 
 fn rule(json: &str) -> Rule {
     parse::rules(&format!("[{json}]")).unwrap().remove(0)
@@ -40,32 +41,43 @@ fn file(name: &str, json: &str) -> PathBuf {
 
 fn opens(name: &str, json: &str, choices: &[Choice]) -> bool {
     let file = file(name, json);
-    let opened = open_by_rule(&file, "https://x.y", None, choices);
+    let opened = open_by_rule(&file, LINK, None, choices);
     fs::remove_file(file).unwrap();
     opened
 }
 
 #[test]
 fn matches_a_rule_without_conditions_always() {
-    assert!(rule(r#"{"browser":"B"}"#).matches(None, MONDAY_NOON));
+    assert!(rule(r#"{"browser":"B"}"#).matches(LINK, None, MONDAY_NOON));
 }
 
 #[test]
 fn matches_the_sender_by_name_or_bundle_id_in_any_case() {
     let by = |app: &str| rule(&format!(r#"{{"app":"{app}","browser":"B"}}"#));
-    let matches = |app| by(app).matches(Some(&slack()), MONDAY_NOON);
+    let matches = |app| by(app).matches(LINK, Some(&slack()), MONDAY_NOON);
     assert!(matches("slack"));
     assert!(matches("COM.TinySpeck.SlackMacGap"));
     assert!(!matches("Mail"));
-    assert!(!by("Slack").matches(None, MONDAY_NOON));
-    assert!(!by("").matches(Some(&Sender::default()), MONDAY_NOON));
+    assert!(!by("Slack").matches(LINK, None, MONDAY_NOON));
+    assert!(!by("").matches(LINK, Some(&Sender::default()), MONDAY_NOON));
+}
+
+#[test]
+fn matches_text_anywhere_in_the_link_in_any_case() {
+    let with = |text: &str| rule(&format!(r#"{{"url":"{text}","browser":"B"}}"#));
+    let matches = |text, link| with(text).matches(link, None, MONDAY_NOON);
+    assert!(matches("github", "https://github.com/rust-lang/rust"));
+    assert!(matches("GitHub.com/", "https://GITHUB.com/"));
+    let wrapped = "https://slack-redir.net/link?url=https%3A%2F%2Fgithub.com";
+    assert!(matches("github", wrapped));
+    assert!(!matches("github", "https://gitlab.com/"));
 }
 
 #[test]
 fn matches_only_on_the_days_given() {
     let on = |day: &str| rule(&format!(r#"{{"days":["{day}"],"browser":"B"}}"#));
-    assert!(on("Mon").matches(None, MONDAY_NOON));
-    assert!(!on("Tue").matches(None, MONDAY_NOON));
+    assert!(on("Mon").matches(LINK, None, MONDAY_NOON));
+    assert!(!on("Tue").matches(LINK, None, MONDAY_NOON));
 }
 
 #[test]
@@ -90,20 +102,22 @@ fn wraps_past_midnight_when_the_hours_start_later_than_they_end() {
 
 #[test]
 fn needs_every_condition_given_to_hold() {
-    let all = rule(r#"{"app":"Slack","days":["Mon"],"hours":"09:00-18:00","browser":"B"}"#);
+    let all =
+        rule(r#"{"url":"x.y","app":"Slack","days":["Mon"],"hours":"09:00-18:00","browser":"B"}"#);
     let slack = slack();
-    assert!(all.matches(Some(&slack), MONDAY_NOON));
-    assert!(!all.matches(None, MONDAY_NOON));
+    assert!(all.matches(LINK, Some(&slack), MONDAY_NOON));
+    assert!(!all.matches("https://a.b", Some(&slack), MONDAY_NOON));
+    assert!(!all.matches(LINK, None, MONDAY_NOON));
     let tuesday = Moment {
         weekday: 2,
         ..MONDAY_NOON
     };
-    assert!(!all.matches(Some(&slack), tuesday));
+    assert!(!all.matches(LINK, Some(&slack), tuesday));
     let evening = Moment {
         minute: 1200,
         ..MONDAY_NOON
     };
-    assert!(!all.matches(Some(&slack), evening));
+    assert!(!all.matches(LINK, Some(&slack), evening));
 }
 
 #[test]
@@ -128,6 +142,17 @@ fn opens_with_the_first_rule_that_matches() {
         choice(None, "/usr/bin/true"),
     ];
     assert!(opens("first", json, &rows));
+}
+
+#[test]
+fn passes_over_a_rule_for_text_the_link_lacks() {
+    let json = r#"[{"url":"github","browser":"Brave","profile":"Broken"},
+        {"url":"X.Y","browser":"Brave"}]"#;
+    let rows = [
+        choice(Some("Broken"), "/nonexistent/browser"),
+        choice(None, "/usr/bin/true"),
+    ];
+    assert!(opens("url", json, &rows));
 }
 
 #[test]

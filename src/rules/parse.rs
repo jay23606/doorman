@@ -4,7 +4,7 @@
 use super::{Hours, Rule};
 use serde_json::{Map, Value};
 
-const KEYS: [&str; 5] = ["app", "days", "hours", "browser", "profile"];
+const KEYS: [&str; 6] = ["url", "app", "days", "hours", "browser", "profile"];
 /// In the order of `Moment::weekday`.
 const DAYS: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
@@ -21,6 +21,7 @@ fn rule(value: &Value) -> Result<Rule, String> {
         return Err(format!("unknown key \"{key}\""));
     }
     Ok(Rule {
+        url: url(object)?,
         app: text(object, "app")?,
         days: object.get("days").map(days).transpose()?,
         hours: text(object, "hours")?.map(|h| hours(&h)).transpose()?,
@@ -35,6 +36,15 @@ fn text(object: &Map<String, Value>, key: &str) -> Result<Option<String>, String
         text.ok_or_else(|| format!("\"{key}\" is not a string"))
     };
     object.get(key).map(string).transpose()
+}
+
+/// The text a link has to contain. Empty text is in every link, so it is
+/// refused rather than left to open them all.
+fn url(object: &Map<String, Value>) -> Result<Option<String>, String> {
+    match text(object, "url")? {
+        Some(url) if url.is_empty() => Err("\"url\" is empty".into()),
+        url => Ok(url),
+    }
 }
 
 fn days(value: &Value) -> Result<Vec<u8>, String> {
@@ -75,9 +85,10 @@ mod tests {
 
     #[test]
     fn reads_every_key_of_a_rule() {
-        let json = r#"[{"app":"Slack","days":["Sun","Sat"],"hours":"09:00-18:30",
-            "browser":"Brave","profile":"Work"}]"#;
+        let json = r#"[{"url":"github.com","app":"Slack","days":["Sun","Sat"],
+            "hours":"09:00-18:30","browser":"Brave","profile":"Work"}]"#;
         let rule = Rule {
+            url: Some("github.com".into()),
             app: Some("Slack".into()),
             days: Some(vec![0, 6]),
             hours: Some(Hours {
@@ -96,8 +107,9 @@ mod tests {
         let bad = [
             ("{}", "not a list of rules"),
             ("[1]", "a rule is not an object"),
-            (r#"[{"browser":"B","url":"x"}]"#, "unknown key \"url\""),
+            (r#"[{"browser":"B","host":"x"}]"#, "unknown key \"host\""),
             (r#"[{"app":"Slack"}]"#, "a rule has no browser"),
+            (r#"[{"browser":"B","url":""}]"#, "\"url\" is empty"),
             (r#"[{"browser":1}]"#, "\"browser\" is not a string"),
             (
                 r#"[{"browser":"B","profile":null}]"#,

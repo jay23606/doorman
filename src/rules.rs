@@ -20,6 +20,8 @@ pub struct Sender {
 /// One entry of the rules file. Every condition given has to hold.
 #[derive(Debug, PartialEq)]
 struct Rule {
+    /// Text the link has to contain.
+    url: Option<String>,
     app: Option<String>,
     /// Days since Sunday.
     days: Option<Vec<u8>>,
@@ -39,7 +41,7 @@ struct Hours {
 /// no rule matches, its row is gone, or it could not be launched.
 pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[Choice]) -> bool {
     let rules = read(file);
-    let first_match = |now| rules.iter().find(|rule| rule.matches(sender, now));
+    let first_match = |now| rules.iter().find(|rule| rule.matches(url, sender, now));
     let rule = local_time::now().and_then(first_match);
     let choice = rule.and_then(|rule| rule.choice_in(choices));
     choice.is_some_and(|choice| launched(choice, url))
@@ -71,10 +73,11 @@ fn launched(choice: &Choice, url: &str) -> bool {
 }
 
 impl Rule {
-    fn matches(&self, sender: Option<&Sender>, now: Moment) -> bool {
-        let app = self.app.as_deref();
+    fn matches(&self, url: &str, sender: Option<&Sender>, now: Moment) -> bool {
+        let (text, app) = (self.url.as_deref(), self.app.as_deref());
         let days = self.days.as_ref();
-        app.is_none_or(|app| sender.is_some_and(|s| s.is_called(app)))
+        text.is_none_or(|text| contains_ignoring_case(url, text))
+            && app.is_none_or(|app| sender.is_some_and(|s| s.is_called(app)))
             && days.is_none_or(|days| days.contains(&now.weekday))
             && self.hours.as_ref().is_none_or(|h| h.contains(now.minute))
     }
@@ -84,6 +87,11 @@ impl Rule {
         let named = |c: &&Choice| c.browser == self.browser && c.profile == self.profile;
         choices.iter().find(named)
     }
+}
+
+/// Whether `url` has `text` anywhere in it, whatever the case of either.
+fn contains_ignoring_case(url: &str, text: &str) -> bool {
+    url.to_lowercase().contains(&text.to_lowercase())
 }
 
 impl Sender {
