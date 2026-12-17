@@ -71,7 +71,8 @@ To get the panel although a rule matches, hold Option until it appears, then
 let go: while Option is down the panel only takes clicks.
 
 Anything wrong in the file, such as an unknown key, turns every rule off.
-To see why, or why a rule found no row, run the app from a terminal. A
+To see why, or why a rule found no row and which rows there are to name,
+run the app from a terminal. A
 matching rule opens the link, and no app sent it, so rules with `app` stay
 out:
 

@@ -86,18 +86,25 @@ impl Rule {
         let named = |c: &&Choice| c.browser == self.browser && c.profile == self.profile;
         let rows: Vec<_> = choices.iter().filter(named).collect();
         if rows.len() != 1 {
-            let (name, found) = (self.row_name(), rows.len());
-            eprintln!("doorman: a rule needs one row named {name}, there are {found}");
+            self.say_it_names_no_single_row(rows.len(), choices);
         }
         rows.first().copied().filter(|_| rows.len() == 1)
     }
 
-    /// "Chrome Work", or "Safari" for a row without a profile.
-    fn row_name(&self) -> String {
-        let profile = self.profile.iter().map(String::as_str);
-        let names: Vec<_> = [self.browser.as_str()].into_iter().chain(profile).collect();
-        names.join(" ")
+    /// Print why the panel asks, and the rows there are to name instead.
+    fn say_it_names_no_single_row(&self, found: usize, choices: &[Choice]) {
+        let wanted = row_name(&self.browser, self.profile.as_deref());
+        let name = |c: &Choice| row_name(&c.browser, c.profile.as_deref());
+        let rows: Vec<_> = choices.iter().map(name).collect();
+        eprintln!("doorman: a rule needs one row named {wanted}, there are {found}");
+        eprintln!("doorman: the rows are {}", rows.join(", "));
     }
+}
+
+/// "Chrome Work", or "Safari" for a row without a profile.
+fn row_name(browser: &str, profile: Option<&str>) -> String {
+    let names: Vec<_> = [browser].into_iter().chain(profile).collect();
+    names.join(" ")
 }
 
 /// Whether `url` has `text` anywhere in it, whatever the case of either.
