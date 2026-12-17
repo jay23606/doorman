@@ -7,6 +7,7 @@ mod lifted;
 mod link;
 mod panel;
 mod picker;
+mod quit;
 mod row;
 mod rows;
 mod sender;

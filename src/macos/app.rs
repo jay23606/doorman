@@ -2,7 +2,7 @@
 //! browser, opens each by rule or shows a picker for it, in turn, and quits
 //! when none are left.
 
-use super::{link::Link, picker::Picker, sender};
+use super::{link::Link, picker::Picker, quit, sender};
 use doorman::{choice::Choice, launch, rules::Sender, timing};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, rc::Retained,
@@ -91,15 +91,17 @@ impl Delegate {
         let has_links = !waiting.is_empty();
         drop(waiting);
         if has_links && !self.ivars().picking.get() {
-            self.work_through_waiting_links();
+            // Not at once: more links may be queued behind this one, and
+            // quitting while it is handled would drop them.
+            self.work_through_waiting_links(quit::when_idle);
         }
     }
 
     /// Open the waiting links as the rules say, up to one that needs the
-    /// picker, and show it; quit when none is left.
+    /// picker, and show it; `quit` when none is left.
     // shortcut: links a rule opens go out back to back, so two for Safari
     // profiles run their scripts at once; wait for each if they collide.
-    fn work_through_waiting_links(&self) {
+    fn work_through_waiting_links(&self, quit: fn(MainThreadMarker)) {
         while let Some(link) = self.next_link() {
             let choices = self.choices();
             timing::mark("choices found");
@@ -107,7 +109,7 @@ impl Delegate {
                 return self.show_picker(&link.url, choices);
             }
         }
-        NSApplication::sharedApplication(self.mtm()).terminate(None);
+        quit(self.mtm());
     }
 
     fn next_link(&self) -> Option<Link> {
@@ -115,6 +117,8 @@ impl Delegate {
     }
 
     fn show_picker(&self, url: &str, choices: Vec<Choice>) {
+        // A quit waiting since an earlier link must not end this picker.
+        quit::cancel(self.mtm());
         self.ivars().picking.set(true);
         let delegate = self.retain();
         let on_finish = Box::new(move || delegate.picker_finished());
@@ -125,7 +129,8 @@ impl Delegate {
 
     fn picker_finished(&self) {
         self.ivars().picking.set(false);
-        self.work_through_waiting_links();
+        // Links that came while the picker was up are in the queue by now.
+        self.work_through_waiting_links(quit::now);
     }
 }
 
