@@ -90,7 +90,9 @@ fn flatpak_choices(home: &Path) -> Vec<Choice> {
 
 #[cfg(target_os = "linux")]
 fn dir_from_env(variable: &str, fallback: PathBuf) -> PathBuf {
-    env::var_os(variable).map_or(fallback, PathBuf::from)
+    // Empty counts as unset, or paths would hang off the current folder.
+    let named = env::var_os(variable).filter(|dir| !dir.is_empty());
+    named.map_or(fallback, PathBuf::from)
 }
 
 /// Keep the order of `choices` for the links to come.
