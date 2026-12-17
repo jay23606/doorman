@@ -41,6 +41,7 @@ in `~/Library/Application Support/Doorman/rules.json`:
 
 ```json
 [
+  { "url": "github.com", "browser": "Chrome", "profile": "Work" },
   { "app": "Slack", "browser": "Brave", "profile": "Work" },
   { "days": ["Mon", "Tue", "Wed", "Thu", "Fri"], "hours": "09:00-18:00",
     "browser": "Chrome", "profile": "Work" }
@@ -51,6 +52,7 @@ in `~/Library/Application Support/Doorman/rules.json`:
 |---|---|
 | `browser` | Required. The browser as the panel names it, such as `Chrome`. |
 | `profile` | The profile as the panel names it. Leave it out for a row without one, such as plain `Safari`. |
+| `url` | Text found anywhere in the link, in any case. `github` also matches a search for it; `github.com` is narrower. |
 | `app` | The app the link came from: its name or bundle id, in any case. |
 | `days` | Any of `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`. |
 | `hours` | `HH:MM-HH:MM` in local time, the start included and the end not. A later start, as in `22:00-06:00`, runs past midnight; `days` still means the day it is at the click. |

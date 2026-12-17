@@ -29,13 +29,14 @@ menu, less those the tabs database no longer has. Still missing:
 
 ## Rules that skip the panel
 
-On macOS, rules by time and source app are in (see the README). Still to do:
+On macOS, rules by link text, time and source app are in (see the README).
+Still to do:
 
 - **Place:** at the office, open in the work profile. Needs Location
   Services, one more permission to ask for.
 - **Linux:** the rule logic builds and is tested there, but is not wired in:
-  nothing tells Doorman which app sent a link, and time rules alone are
-  still to be hooked up.
+  nothing tells Doorman which app sent a link, and rules by link text or
+  time alone are still to be hooked up.
 - Waiting for each rule's launch: one that starts and then fails, such as
   Safari's script, loses the link instead of showing the panel.
 - A way to write rules without editing JSON.
