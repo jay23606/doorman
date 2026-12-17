@@ -43,8 +43,8 @@ pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[
     choice.is_some_and(|choice| launched(choice, url))
 }
 
-/// The rules in `file`, read afresh for each link. None without the file, or
-/// when anything in it is wrong.
+/// The rules in `file`, read afresh for each link. No rules without the
+/// file, or when anything in it is wrong.
 fn read(file: &Path) -> Vec<Rule> {
     let rules = match fs::read_to_string(file) {
         Ok(json) => parse::rules(&json),

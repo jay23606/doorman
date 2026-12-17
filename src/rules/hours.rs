@@ -12,7 +12,7 @@ impl Hours {
     pub(super) fn parse(text: &str) -> Result<Self, String> {
         let ends = text.split_once('-');
         let ends = ends.and_then(|(start, end)| Some((minute(start)?, minute(end)?)));
-        // The same time twice would be a range that never holds.
+        // The same time twice could mean no time at all or the whole day.
         let range = ends.filter(|(start, end)| start != end);
         let hours = range.map(|(start, end)| Self { start, end });
         hours.ok_or_else(|| format!("bad hours \"{text}\""))
