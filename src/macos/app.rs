@@ -102,12 +102,15 @@ impl Delegate {
     // shortcut: links a rule opens go out back to back, so two for Safari
     // profiles run their scripts at once; wait for each if they collide.
     fn work_through_waiting_links(&self, quit: fn(MainThreadMarker)) {
+        // Found once: nothing changes between links opened back to back.
+        let mut found = None;
         while let Some(link) = self.next_link() {
-            let choices = self.choices();
+            let choices = found.take().unwrap_or_else(|| self.choices());
             timing::mark("choices found");
             if !link.opened_by_rule(&choices) {
                 return self.show_picker(&link.url, choices);
             }
+            found = Some(choices);
         }
         quit(self.mtm());
     }
