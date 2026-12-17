@@ -4,6 +4,7 @@ mod app;
 mod avatar;
 mod drag;
 mod keys;
+mod link;
 mod picker;
 mod row;
 mod rows;

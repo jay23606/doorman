@@ -29,17 +29,18 @@ menu, less those the tabs database no longer has. Still missing:
 
 ## Rules that skip the panel
 
-On macOS, rules by link text, time and source app are in (see the README).
-Still to do:
+Rules by link text and time are in, and by source app on macOS (see the
+README). Still to do:
 
 - **Place:** at the office, open in the work profile. Needs Location
   Services, one more permission to ask for.
-- **Linux:** the rule logic builds and is tested there, but is not wired in:
-  nothing tells Doorman which app sent a link, and rules by link text or
-  time alone are still to be hooked up.
-- Waiting for each rule's launch: one that starts and then fails shows no
-  panel. Safari's script then opens the link outside the profile; any other
-  loses it.
+- **Source app on Linux:** nothing there tells Doorman which app sent a
+  link. On Wayland nothing tells it that Alt is held either, so a rule
+  cannot be overridden from the keyboard.
+- **Windows:** rules need the app that Windows still lacks; see above.
+- Waiting for each rule's launch on macOS (issue 22): one that starts and
+  then fails shows no panel. Safari's script then opens the link outside the
+  profile; any other loses it.
 - A way to write rules without editing JSON.
 
 ## Fewer permissions
