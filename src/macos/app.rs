@@ -98,8 +98,6 @@ impl Delegate {
 
     /// Open the waiting links as the rules say, up to one that needs the
     /// picker, and show it; `quit` when none is left.
-    // shortcut: links a rule opens go out back to back, so two for Safari
-    // profiles run their scripts at once; wait for each if they collide.
     fn work_through_waiting_links(&self, quit: fn(MainThreadMarker)) {
         // Found once: nothing changes between links opened back to back.
         let mut found = None;

@@ -3,7 +3,7 @@
 //! for a profile, so a new window comes from clicking its menu through
 //! System Events.
 
-use std::process::Command;
+use std::{env, path::Path, process::Command};
 
 // Menus by position, not title, so other languages work: bar item 3 is File.
 // The private window item is found by its shortcut, Shift-Command-N.
@@ -215,20 +215,64 @@ pub fn in_private_command(url: &str) -> Command {
 }
 
 fn command(kind: &str, item: &str, window_prefix: &str, url: &str) -> Command {
+    let lock = env::temp_dir().join("doorman-safari.lock");
+    let mut osascript = one_at_a_time("/usr/bin/osascript", &lock);
     // Names and the URL go in as arguments, never into the script text.
-    let mut osascript = Command::new("/usr/bin/osascript");
     osascript.args(["-e", OPEN_LINK, kind, item, window_prefix, url]);
     osascript
+}
+
+/// `program`, started once no other holds `lock`, in the order asked. Two
+/// scripts at once each take the same new window for their own, and one of
+/// the links is lost. The lock holds across Doorman's processes, which quit
+/// before a script ends, and frees itself when the script dies.
+fn one_at_a_time(program: &str, lock: &Path) -> Command {
+    let mut locked = Command::new("/usr/bin/lockf");
+    locked.arg("-k").arg(lock).arg(program);
+    locked
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::process::Stdio;
+    use std::{fs, process::Stdio};
 
+    /// What the script is given, after the lock, osascript and the script.
     fn arguments(command: &Command) -> Vec<String> {
-        let args = command.get_args().skip(2);
+        let args = command.get_args().skip(5);
         args.map(|a| a.to_string_lossy().into()).collect()
+    }
+
+    #[test]
+    fn runs_the_script_through_osascript_under_a_lock() {
+        let command = in_private_command("https://x.y");
+        let args: Vec<_> = command.get_args().take(4).collect();
+        assert_eq!(command.get_program(), "/usr/bin/lockf");
+        assert_eq!(args[0], "-k");
+        assert_eq!(args[2..], ["/usr/bin/osascript", "-e"]);
+    }
+
+    #[test]
+    fn lets_one_command_run_at_a_time() {
+        const START_THEN_END: &str = r#"printf start >> "$0"; sleep 0.2; printf end >> "$0""#;
+        let scratch = env::temp_dir().join(format!("doorman-lock-{}", std::process::id()));
+        let (lock, log) = (
+            scratch.with_extension("lock"),
+            scratch.with_extension("log"),
+        );
+        let run = || {
+            let mut shell = one_at_a_time("/bin/sh", &lock);
+            shell
+                .args(["-c", START_THEN_END])
+                .arg(&log)
+                .spawn()
+                .unwrap()
+        };
+        let (mut first, mut second) = (run(), run());
+        assert!(first.wait().unwrap().success() && second.wait().unwrap().success());
+        assert_eq!(fs::read_to_string(&log).unwrap(), "startendstartend");
+        fs::remove_file(lock).unwrap();
+        fs::remove_file(log).unwrap();
     }
 
     #[test]

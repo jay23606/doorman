@@ -98,7 +98,7 @@ mod tests {
         ];
         for target in targets {
             let command = command(&target, "https://x.y");
-            assert_eq!(command.get_program(), "/usr/bin/osascript");
+            assert!(command.get_args().any(|arg| arg == "/usr/bin/osascript"));
         }
     }
 
