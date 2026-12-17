@@ -142,6 +142,16 @@ fn asks_when_the_matching_rule_names_a_row_that_is_gone() {
 }
 
 #[test]
+fn asks_when_two_rows_share_the_names_the_rule_gives() {
+    let rows = [
+        choice(Some("Work"), "/usr/bin/true"),
+        choice(Some("Work"), "/usr/bin/true"),
+    ];
+    let json = r#"[{"browser":"Brave","profile":"Work"}]"#;
+    assert!(!opens("twins", json, &rows));
+}
+
+#[test]
 fn asks_when_the_browser_cannot_be_launched() {
     let rows = [choice(None, "/nonexistent/browser")];
     assert!(!opens("failed", r#"[{"browser":"Brave"}]"#, &rows));

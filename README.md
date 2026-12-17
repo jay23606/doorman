@@ -62,8 +62,9 @@ always matches. `browser` and `profile` have to be written exactly as in the
 panel. An app's bundle id comes from `osascript -e 'id of app "Slack"'`. A
 rule with `app` never matches when macOS does not say who sent the link.
 
-The panel shows as usual when no rule matches, when the matching rule's row
-is gone (later rules are not tried), or when its browser cannot be started.
+The panel shows as usual when no rule matches, when the matching rule names
+no row or a name that two rows share (later rules are not tried), or when
+its browser cannot be started.
 To get the panel although a rule matches, hold Option until it appears, then
 let go: while Option is down the panel only takes clicks.
 

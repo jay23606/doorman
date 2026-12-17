@@ -33,7 +33,8 @@ struct Rule {
 }
 
 /// Open `url` as the rules in `file` say. False when the panel has to ask:
-/// no rule matches, its row is gone, or it could not be launched.
+/// no rule matches, it names no single row, or the program that opens the
+/// row could not be started.
 pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[Choice]) -> bool {
     let rules = read(file);
     let first_match = |now| rules.iter().find(|rule| rule.matches(url, sender, now));
@@ -78,10 +79,24 @@ impl Rule {
             && self.hours.as_ref().is_none_or(|h| h.contains(now.minute))
     }
 
-    /// The row this rule names, by the names the panel shows.
+    /// The one row this rule names, by the names the panel shows. None, with
+    /// the reason printed, when no row has them or several do: a rule cannot
+    /// tell twins apart, so the panel has to ask.
     fn choice_in<'a>(&self, choices: &'a [Choice]) -> Option<&'a Choice> {
         let named = |c: &&Choice| c.browser == self.browser && c.profile == self.profile;
-        choices.iter().find(named)
+        let rows: Vec<_> = choices.iter().filter(named).collect();
+        if rows.len() != 1 {
+            let (name, found) = (self.row_name(), rows.len());
+            eprintln!("doorman: a rule needs one row named {name}, there are {found}");
+        }
+        rows.first().copied().filter(|_| rows.len() == 1)
+    }
+
+    /// "Chrome Work", or "Safari" for a row without a profile.
+    fn row_name(&self) -> String {
+        let profile = self.profile.iter().map(String::as_str);
+        let names: Vec<_> = [self.browser.as_str()].into_iter().chain(profile).collect();
+        names.join(" ")
     }
 }
 
