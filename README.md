@@ -53,14 +53,15 @@ in `~/Library/Application Support/Doorman/rules.json`:
 | `browser` | Required. The browser as the panel names it, such as `Chrome`. |
 | `profile` | The profile as the panel names it. Leave it out for a row without one, such as plain `Safari`. |
 | `url` | Text found anywhere in the link, in any case. `github` also matches a search for it; `github.com` is narrower. |
-| `app` | The app the link came from: its name or bundle id, in any case. |
+| `app` | The app the link came from, in any case: its bundle id, the name it shows or the name of its file, such as `WhatsApp`. |
 | `days` | Any of `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`. |
 | `hours` | `HH:MM-HH:MM` in local time, the start included and the end not. A later start, as in `22:00-06:00`, runs past midnight; `days` still means the day it is at the click. |
 
 The first rule whose conditions all hold wins; a rule without conditions
 always matches. `browser` and `profile` have to be written exactly as in the
-panel. An app's bundle id comes from `osascript -e 'id of app "Slack"'`. A
-rule with `app` never matches when macOS does not say who sent the link.
+panel. An app's bundle id is the surest of its names and comes from
+`osascript -e 'id of app "Slack"'`. A rule with `app` never matches when
+macOS does not say who sent the link.
 
 The panel shows as usual when no rule matches, when the matching rule names
 no row or a name that two rows share (later rules are not tried), or when

@@ -12,11 +12,13 @@ fn rule(json: &str) -> Rule {
     parse::rules(&format!("[{json}]")).unwrap().remove(0)
 }
 
+fn sender(names: &[&str]) -> Sender {
+    let names = names.iter().map(|name| (*name).into()).collect();
+    Sender { names }
+}
+
 fn slack() -> Sender {
-    Sender {
-        bundle_id: Some("com.tinyspeck.slackmacgap".into()),
-        name: Some("Slack".into()),
-    }
+    sender(&["com.tinyspeck.slackmacgap", "Slack"])
 }
 
 fn choice(profile: Option<&str>, program: &str) -> Choice {
@@ -60,6 +62,15 @@ fn matches_the_sender_by_name_or_bundle_id_in_any_case() {
     assert!(!matches("Mail"));
     assert!(!by("Slack").matches(LINK, None, MONDAY_NOON));
     assert!(!by("").matches(LINK, Some(&Sender::default()), MONDAY_NOON));
+}
+
+#[test]
+fn matches_the_sender_by_any_of_its_names() {
+    // WhatsApp shows its name behind a mark nobody sees or types.
+    let names = ["net.whatsapp.WhatsApp", "\u{200e}WhatsApp", "WhatsApp"];
+    let named = rule(r#"{"app":"whatsapp","browser":"B"}"#);
+    assert!(named.matches(LINK, Some(&sender(&names)), MONDAY_NOON));
+    assert!(!named.matches(LINK, Some(&sender(&names[..2])), MONDAY_NOON));
 }
 
 #[test]

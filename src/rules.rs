@@ -12,11 +12,11 @@ use crate::{
 use hours::Hours;
 use std::{fs, io::ErrorKind, path::Path};
 
-/// The app a link came from, as far as the system names it.
+/// The app a link came from, under every name the system has for it.
 #[derive(Clone, Debug, Default)]
 pub struct Sender {
-    pub bundle_id: Option<String>,
-    pub name: Option<String>,
+    /// Its bundle id, the name it shows and its file's name, those known.
+    pub names: Vec<String>,
 }
 
 /// One entry of the rules file. Every condition given has to hold.
@@ -106,14 +106,10 @@ fn contains_ignoring_case(url: &str, text: &str) -> bool {
 }
 
 impl Sender {
-    /// Whether `app` is this app's name or bundle id, ignoring case.
+    /// Whether `app` is one of this app's names, ignoring case.
     fn is_called(&self, app: &str) -> bool {
         let wanted = app.to_lowercase();
-        let names = [&self.bundle_id, &self.name];
-        names
-            .into_iter()
-            .flatten()
-            .any(|n| n.to_lowercase() == wanted)
+        self.names.iter().any(|name| name.to_lowercase() == wanted)
     }
 }
 
