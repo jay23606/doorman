@@ -112,7 +112,7 @@ fn needs_every_condition_given_to_hold() {
 }
 
 #[test]
-fn names_a_row_exactly_as_the_panel_does() {
+fn names_a_row_as_the_panel_does_in_any_case() {
     let rows = [brave(Some("Work"), "a"), brave(None, "b")];
     let title = |json: &str| rule(json).choice_in(&rows).map(Choice::title);
     assert_eq!(
@@ -120,8 +120,12 @@ fn names_a_row_exactly_as_the_panel_does() {
         Some("Work")
     );
     assert_eq!(title(r#"{"browser":"Brave"}"#), Some("Brave"));
-    assert_eq!(title(r#"{"browser":"Brave","profile":"work"}"#), None);
-    assert_eq!(title(r#"{"browser":"brave"}"#), None);
+    assert_eq!(
+        title(r#"{"browser":"brave","profile":"WORK"}"#),
+        Some("Work")
+    );
+    assert_eq!(title(r#"{"browser":"Brave","profile":"Home"}"#), None);
+    assert_eq!(title(r#"{"browser":"Chrome"}"#), None);
 }
 
 #[test]
@@ -154,9 +158,10 @@ fn asks_when_the_matching_rule_names_a_row_that_is_gone() {
 
 #[test]
 fn asks_when_two_rows_share_the_names_the_rule_gives() {
+    // Case does not tell them apart either.
     let rows = [
         brave(Some("Work"), "/usr/bin/true"),
-        brave(Some("Work"), "/usr/bin/true"),
+        brave(Some("WORK"), "/usr/bin/true"),
     ];
     let json = r#"[{"browser":"Brave","profile":"Work"}]"#;
     assert!(!opens("twins", json, &rows));

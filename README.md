@@ -58,8 +58,8 @@ in `~/Library/Application Support/Doorman/rules.json`:
 | `hours` | `HH:MM-HH:MM` in local time, the start included and the end not. A later start, as in `22:00-06:00`, runs past midnight; `days` still means the day it is at the click. |
 
 The first rule whose conditions all hold wins; a rule without conditions
-always matches. `browser` and `profile` have to be written exactly as in the
-panel. An app's bundle id is the surest of its names and comes from
+always matches. `browser` and `profile` are the names the panel shows, in
+any case. An app's bundle id is the surest of its names and comes from
 `osascript -e 'id of app "Slack"'`. A rule with `app` never matches when
 macOS does not say who sent the link.
 
@@ -72,9 +72,8 @@ let go: while Option is down the panel only takes clicks.
 
 Anything wrong in the file, such as an unknown key, turns every rule off.
 To see why, or why a rule found no row and which rows there are to name,
-run the app from a terminal. A
-matching rule opens the link, and no app sent it, so rules with `app` stay
-out:
+run the app from a terminal. A matching rule opens the link, and no app
+sent it, so rules with `app` stay out:
 
 ```sh
 ~/Applications/Doorman.app/Contents/MacOS/doorman https://example.com

@@ -83,12 +83,19 @@ impl Rule {
     /// the reason printed, when no row has them or several do: a rule cannot
     /// tell twins apart, so the panel has to ask.
     fn choice_in<'a>(&self, choices: &'a [Choice]) -> Option<&'a Choice> {
-        let named = |c: &&Choice| c.browser == self.browser && c.profile == self.profile;
-        let rows: Vec<_> = choices.iter().filter(named).collect();
+        let rows: Vec<_> = choices.iter().filter(|c| self.names(c)).collect();
         if rows.len() != 1 {
             self.say_it_names_no_single_row(rows.len(), choices);
         }
         rows.first().copied().filter(|_| rows.len() == 1)
+    }
+
+    /// Whether `choice` has this rule's browser and profile, in any case:
+    /// people write JOARIUM as joarium.
+    fn names(&self, choice: &Choice) -> bool {
+        let lower = |name: &String| name.to_lowercase();
+        lower(&choice.browser) == lower(&self.browser)
+            && choice.profile.as_ref().map(lower) == self.profile.as_ref().map(lower)
     }
 
     /// Print why the panel asks, and the rows there are to name instead.
