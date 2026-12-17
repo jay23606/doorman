@@ -114,7 +114,7 @@ fn needs_every_condition_given_to_hold() {
 #[test]
 fn names_a_row_as_the_panel_does_in_any_case() {
     let rows = [brave(Some("Work"), "a"), brave(None, "b")];
-    let title = |json: &str| rule(json).choice_in(&rows).map(Choice::title);
+    let title = |json: &str| rule(json).row.only_in(&rows).map(Choice::title);
     assert_eq!(
         title(r#"{"browser":"Brave","profile":"Work"}"#),
         Some("Work")

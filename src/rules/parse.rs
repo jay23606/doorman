@@ -1,7 +1,7 @@
 //! Reads the rules file's JSON. Anything it does not understand rejects the
 //! whole file: a rule half read could open links where nobody asked.
 
-use super::{Rule, hours::Hours};
+use super::{Rule, hours::Hours, row::RowName};
 use serde_json::{Map, Value};
 
 const KEYS: [&str; 6] = ["url", "app", "days", "hours", "browser", "profile"];
@@ -27,9 +27,14 @@ fn rule(value: &Value) -> Result<Rule, String> {
         hours: text(object, "hours")?
             .map(|h| Hours::parse(&h))
             .transpose()?,
-        browser: text(object, "browser")?.ok_or("a rule has no browser")?,
-        profile: text(object, "profile")?,
+        row: row(object)?,
     })
+}
+
+fn row(object: &Map<String, Value>) -> Result<RowName, String> {
+    let browser = text(object, "browser")?.ok_or("a rule has no browser")?;
+    let profile = text(object, "profile")?;
+    Ok(RowName { browser, profile })
 }
 
 fn text(object: &Map<String, Value>, key: &str) -> Result<Option<String>, String> {
@@ -73,8 +78,10 @@ mod tests {
             app: Some("Slack".into()),
             days: Some(vec![0, 6]),
             hours: Some(Hours::parse("09:00-18:30").unwrap()),
-            browser: "Brave".into(),
-            profile: Some("Work".into()),
+            row: RowName {
+                browser: "Brave".into(),
+                profile: Some("Work".into()),
+            },
         };
         assert_eq!(rules(json), Ok(vec![rule]));
         assert_eq!(rules("[]"), Ok(vec![]));

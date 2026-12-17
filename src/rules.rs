@@ -3,6 +3,7 @@
 
 mod hours;
 mod parse;
+mod row;
 
 use crate::{
     choice::Choice,
@@ -10,6 +11,7 @@ use crate::{
     local_time::{self, Moment},
 };
 use hours::Hours;
+use row::RowName;
 use std::{fs, io::ErrorKind, path::Path};
 
 /// The app a link came from, under every name the system has for it.
@@ -28,8 +30,8 @@ struct Rule {
     /// Days since Sunday.
     days: Option<Vec<u8>>,
     hours: Option<Hours>,
-    browser: String,
-    profile: Option<String>,
+    /// The row that opens the link.
+    row: RowName,
 }
 
 /// Open `url` as the rules in `file` say. False when the panel has to ask:
@@ -39,7 +41,7 @@ pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[
     let rules = read(file);
     let first_match = |now| rules.iter().find(|rule| rule.matches(url, sender, now));
     let rule = local_time::now().and_then(first_match);
-    let choice = rule.and_then(|rule| rule.choice_in(choices));
+    let choice = rule.and_then(|rule| rule.row.only_in(choices));
     choice.is_some_and(|choice| launched(choice, url))
 }
 
@@ -78,40 +80,6 @@ impl Rule {
             && days.is_none_or(|days| days.contains(&now.weekday))
             && self.hours.as_ref().is_none_or(|h| h.contains(now.minute))
     }
-
-    /// The one row this rule names, by the names the panel shows. None, with
-    /// the reason printed, when no row has them or several do: a rule cannot
-    /// tell twins apart, so the panel has to ask.
-    fn choice_in<'a>(&self, choices: &'a [Choice]) -> Option<&'a Choice> {
-        let rows: Vec<_> = choices.iter().filter(|c| self.names(c)).collect();
-        if rows.len() != 1 {
-            self.say_it_names_no_single_row(rows.len(), choices);
-        }
-        rows.first().copied().filter(|_| rows.len() == 1)
-    }
-
-    /// Whether `choice` has this rule's browser and profile, in any case:
-    /// people write JOARIUM as joarium.
-    fn names(&self, choice: &Choice) -> bool {
-        let lower = |name: &String| name.to_lowercase();
-        lower(&choice.browser) == lower(&self.browser)
-            && choice.profile.as_ref().map(lower) == self.profile.as_ref().map(lower)
-    }
-
-    /// Print why the panel asks, and the rows there are to name instead.
-    fn say_it_names_no_single_row(&self, found: usize, choices: &[Choice]) {
-        let wanted = row_name(&self.browser, self.profile.as_deref());
-        let name = |c: &Choice| row_name(&c.browser, c.profile.as_deref());
-        let rows: Vec<_> = choices.iter().map(name).collect();
-        eprintln!("doorman: a rule needs one row named {wanted}, there are {found}");
-        eprintln!("doorman: the rows are {}", rows.join(", "));
-    }
-}
-
-/// "Chrome Work", or "Safari" for a row without a profile.
-fn row_name(browser: &str, profile: Option<&str>) -> String {
-    let names: Vec<_> = [browser].into_iter().chain(profile).collect();
-    names.join(" ")
 }
 
 /// Whether `url` has `text` anywhere in it, whatever the case of either.
