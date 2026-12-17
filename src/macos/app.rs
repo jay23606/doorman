@@ -2,33 +2,19 @@
 //! browser, opens each by rule or shows a picker for it, in turn, and quits
 //! when none are left.
 
-use super::{picker::Picker, sender};
-use doorman::{
-    choice::Choice,
-    launch,
-    rules::{self, Sender},
-    timing,
-};
+use super::{link::Link, picker::Picker, sender};
+use doorman::{choice::Choice, launch, rules::Sender, timing};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, rc::Retained,
     runtime::ProtocolObject,
 };
-use objc2_app_kit::{
-    NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate, NSEvent,
-    NSEventModifierFlags,
-};
+use objc2_app_kit::{NSApplication, NSApplicationActivationPolicy, NSApplicationDelegate};
 use objc2_foundation::{NSArray, NSNotification, NSObject, NSObjectProtocol, NSURL};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
     thread::JoinHandle,
 };
-
-/// A link and who sent it, noted when it arrived.
-struct Link {
-    url: String,
-    sender: Option<Sender>,
-}
 
 #[derive(Default)]
 pub struct Links {
@@ -115,7 +101,7 @@ impl Delegate {
         while let Some(link) = self.next_link() {
             let choices = self.choices();
             timing::mark("choices found");
-            if !opened_by_rule(&link, &choices) {
+            if !link.opened_by_rule(&choices) {
                 return self.show_picker(&link.url, choices);
             }
         }
@@ -139,13 +125,6 @@ impl Delegate {
         self.ivars().picking.set(false);
         self.show_next_picker();
     }
-}
-
-/// Holding Option asks for the panel, whatever the rules say.
-fn opened_by_rule(link: &Link, choices: &[Choice]) -> bool {
-    let option_held = NSEvent::modifierFlags_class().contains(NSEventModifierFlags::Option);
-    let (file, sender) = (doorman::rules_file(), link.sender.as_ref());
-    !option_held && rules::open_by_rule(&file, &link.url, sender, choices)
 }
 
 /// Run the app; Launch Services starts it for each link and it quits after.
