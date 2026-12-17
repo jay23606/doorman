@@ -51,7 +51,7 @@ in `~/Library/Application Support/Doorman/rules.json`:
 | Key | Meaning |
 |---|---|
 | `browser` | Required. The browser as the panel names it, such as `Chrome`. |
-| `profile` | The profile as the panel names it. Leave it out for a row without one, such as plain `Safari`. |
+| `profile` | The profile as the panel names it. Leave it out for a row without one, such as plain `Safari`; Chrome-family rows always have one. |
 | `url` | Text found anywhere in the link, in any case. `github` also matches a search for it; `github.com` is narrower. |
 | `app` | The app the link came from, in any case: its bundle id, the name it shows or the name of its file, such as `WhatsApp`. |
 | `days` | Any of `Mon`, `Tue`, `Wed`, `Thu`, `Fri`, `Sat`, `Sun`. |
@@ -63,14 +63,17 @@ panel. An app's bundle id is the surest of its names and comes from
 `osascript -e 'id of app "Slack"'`. A rule with `app` never matches when
 macOS does not say who sent the link.
 
-The panel shows as usual when no rule matches, when the matching rule names
-no row or a name that two rows share (later rules are not tried), or when
-its browser cannot be started.
+The panel shows as usual when no rule matches, or when the matching rule
+names no row or a name that two rows share (later rules are not tried). If
+the browser then fails to open the link, no panel follows: Safari opens a
+profile's link outside the profile and says so, other browsers lose it.
 To get the panel although a rule matches, hold Option until it appears, then
 let go: while Option is down the panel only takes clicks.
 
 Anything wrong in the file, such as an unknown key, turns every rule off.
-To see why, run the app from a terminal; a matching rule opens the link:
+To see why, or why a rule found no row, run the app from a terminal. A
+matching rule opens the link, and no app sent it, so rules with `app` stay
+out:
 
 ```sh
 ~/Applications/Doorman.app/Contents/MacOS/doorman https://example.com
