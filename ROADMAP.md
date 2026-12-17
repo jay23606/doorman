@@ -37,8 +37,9 @@ Still to do:
 - **Linux:** the rule logic builds and is tested there, but is not wired in:
   nothing tells Doorman which app sent a link, and rules by link text or
   time alone are still to be hooked up.
-- Waiting for each rule's launch: one that starts and then fails, such as
-  Safari's script, loses the link instead of showing the panel.
+- Waiting for each rule's launch: one that starts and then fails shows no
+  panel. Safari's script then opens the link outside the profile; any other
+  loses it.
 - A way to write rules without editing JSON.
 
 ## Fewer permissions

@@ -62,8 +62,9 @@ fn read(file: &Path) -> Vec<Rule> {
 }
 
 // shortcut: only a program that cannot start counts as failed. One that starts
-// and then fails, like Safari's script, loses the link; wait for its exit if
-// that happens in practice.
+// and then fails shows no panel: Safari's script opens the link outside the
+// profile itself, any other loses it; wait for its exit if that happens in
+// practice.
 fn launched(choice: &Choice, url: &str) -> bool {
     let opened = launch::open(&choice.target, url);
     if let Err(error) = &opened {
