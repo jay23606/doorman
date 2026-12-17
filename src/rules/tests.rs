@@ -81,26 +81,6 @@ fn matches_only_on_the_days_given() {
 }
 
 #[test]
-fn includes_the_first_minute_of_the_hours_and_not_the_last() {
-    let hours = Hours {
-        start: 540,
-        end: 1080,
-    };
-    let held = [539, 540, 1079, 1080].map(|minute| hours.contains(minute));
-    assert_eq!(held, [false, true, true, false]);
-}
-
-#[test]
-fn wraps_past_midnight_when_the_hours_start_later_than_they_end() {
-    let night = Hours {
-        start: 1320,
-        end: 120,
-    };
-    let held = [1319, 1320, 0, 119, 120].map(|minute| night.contains(minute));
-    assert_eq!(held, [false, true, true, true, false]);
-}
-
-#[test]
 fn needs_every_condition_given_to_hold() {
     let all =
         rule(r#"{"url":"x.y","app":"Slack","days":["Mon"],"hours":"09:00-18:00","browser":"B"}"#);

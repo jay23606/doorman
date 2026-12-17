@@ -1,6 +1,7 @@
 //! Rules that skip the panel: the first one that matches a link says which
 //! choice opens it.
 
+mod hours;
 mod parse;
 
 use crate::{
@@ -8,6 +9,7 @@ use crate::{
     launch,
     local_time::{self, Moment},
 };
+use hours::Hours;
 use std::{fs, io::ErrorKind, path::Path};
 
 /// The app a link came from, as far as the system names it.
@@ -28,13 +30,6 @@ struct Rule {
     hours: Option<Hours>,
     browser: String,
     profile: Option<String>,
-}
-
-/// Minutes since midnight, `start` included and `end` not.
-#[derive(Debug, PartialEq)]
-struct Hours {
-    start: u16,
-    end: u16,
 }
 
 /// Open `url` as the rules in `file` say. False when the panel has to ask:
@@ -104,18 +99,6 @@ impl Sender {
             .into_iter()
             .flatten()
             .any(|n| n.to_lowercase() == wanted)
-    }
-}
-
-impl Hours {
-    /// A start later than the end wraps past midnight.
-    fn contains(&self, minute: u16) -> bool {
-        let (after_start, before_end) = (minute >= self.start, minute < self.end);
-        if self.start < self.end {
-            after_start && before_end
-        } else {
-            after_start || before_end
-        }
     }
 }
 

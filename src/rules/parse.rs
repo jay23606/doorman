@@ -1,7 +1,7 @@
 //! Reads the rules file's JSON. Anything it does not understand rejects the
 //! whole file: a rule half read could open links where nobody asked.
 
-use super::{Hours, Rule};
+use super::{Rule, hours::Hours};
 use serde_json::{Map, Value};
 
 const KEYS: [&str; 6] = ["url", "app", "days", "hours", "browser", "profile"];
@@ -24,7 +24,9 @@ fn rule(value: &Value) -> Result<Rule, String> {
         url: url(object)?,
         app: text(object, "app")?,
         days: object.get("days").map(days).transpose()?,
-        hours: text(object, "hours")?.map(|h| hours(&h)).transpose()?,
+        hours: text(object, "hours")?
+            .map(|h| Hours::parse(&h))
+            .transpose()?,
         browser: text(object, "browser")?.ok_or("a rule has no browser")?,
         profile: text(object, "profile")?,
     })
@@ -58,27 +60,6 @@ fn day(value: &Value) -> Result<u8, String> {
     number.ok_or_else(|| format!("unknown day {value}"))
 }
 
-fn hours(text: &str) -> Result<Hours, String> {
-    let ends = text.split_once('-');
-    let ends = ends.and_then(|(start, end)| Some((minute(start)?, minute(end)?)));
-    // The same time twice would be a range that never holds.
-    let range = ends.filter(|(start, end)| start != end);
-    let hours = range.map(|(start, end)| Hours { start, end });
-    hours.ok_or_else(|| format!("bad hours \"{text}\""))
-}
-
-/// Minutes since midnight for "HH:MM".
-fn minute(text: &str) -> Option<u16> {
-    let (hour, minute) = text.split_once(':')?;
-    Some(two_digits(hour, 24)? * 60 + two_digits(minute, 60)?)
-}
-
-fn two_digits(text: &str, below: u16) -> Option<u16> {
-    let digits = text.len() == 2 && text.bytes().all(|b| b.is_ascii_digit());
-    let number = text.parse().ok().filter(|&n| n < below);
-    number.filter(|_| digits)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -91,10 +72,7 @@ mod tests {
             url: Some("github.com".into()),
             app: Some("Slack".into()),
             days: Some(vec![0, 6]),
-            hours: Some(Hours {
-                start: 540,
-                end: 1110,
-            }),
+            hours: Some(Hours::parse("09:00-18:30").unwrap()),
             browser: "Brave".into(),
             profile: Some("Work".into()),
         };
@@ -124,27 +102,12 @@ mod tests {
                 r#"[{"browser":"B","hours":9}]"#,
                 "\"hours\" is not a string",
             ),
+            (r#"[{"browser":"B","hours":"9-18"}]"#, "bad hours \"9-18\""),
         ];
         for (json, reason) in bad {
             assert_eq!(rules(json), Err(reason.into()), "{json}");
         }
         assert!(rules("[").is_err());
-    }
-
-    #[test]
-    fn rejects_hours_it_cannot_read() {
-        let bad = [
-            "09:00",
-            "9:00-18:00",
-            "09:00-24:00",
-            "09:60-18:00",
-            "09-18",
-            "+9:00-18:00",
-            "09:00-09:00",
-        ];
-        for text in bad {
-            assert!(hours(text).is_err(), "{text}");
-        }
     }
 
     #[test]
