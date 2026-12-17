@@ -64,7 +64,8 @@ rule with `app` never matches when macOS does not say who sent the link.
 
 The panel shows as usual when no rule matches, when the matching rule's row
 is gone (later rules are not tried), or when its browser cannot be started.
-To get the panel although a rule matches, hold Option until it appears.
+To get the panel although a rule matches, hold Option until it appears, then
+let go: while Option is down the panel only takes clicks.
 
 Anything wrong in the file, such as an unknown key, turns every rule off.
 To see why, run the app from a terminal; a matching rule opens the link:

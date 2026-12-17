@@ -84,10 +84,7 @@ impl Delegate {
     fn take_links(&self, urls: impl Iterator<Item = String>, sender: Option<Sender>) {
         let mut waiting = self.ivars().waiting.borrow_mut();
         let browsable = urls.filter(|url| launch::is_browsable(url));
-        waiting.extend(browsable.map(|url| Link {
-            url,
-            sender: sender.clone(),
-        }));
+        waiting.extend(browsable.map(|url| Link::arriving(url, sender.clone())));
         let has_links = !waiting.is_empty();
         drop(waiting);
         if has_links && !self.ivars().picking.get() {
