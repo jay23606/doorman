@@ -4,7 +4,10 @@
 
 mod scratch;
 
-use doorman::{choice::Target, chromium};
+use doorman::{
+    choice::{Choice, Target},
+    chromium,
+};
 use scratch::Scratch;
 use std::{fs, path::PathBuf};
 
@@ -44,4 +47,23 @@ fn finds_snap_browsers_and_their_profiles() {
     let work = choices.iter().filter(|c| c.title() == "Work");
     let browsers: Vec<_> = work.map(|c| c.browser.as_str()).collect();
     assert_eq!(browsers, ["Chromium", "Brave"]);
+}
+
+#[test]
+fn tells_apart_the_rows_of_a_browser_installed_two_ways() {
+    let scratch = Scratch::new("two-ways");
+    install_with_work_profile(&scratch, "bin/chromium", "config/chromium");
+    let snap_data = "snap/chromium/common/chromium";
+    install_with_work_profile(&scratch, "snap/bin/chromium", snap_data);
+    let [bin, config, snap_bin] = ["bin", "config", "snap/bin"].map(|dir| scratch.0.join(dir));
+    let packaged = chromium::choices(chromium::BROWSERS, &bin, &config);
+    let snap = chromium::choices_installed_as("snap", chromium::SNAPS, &snap_bin, &scratch.0);
+    // Saved orders hold the ids of packaged browsers, so those stay.
+    let rows = ["profile Default", "window Private", "window Guest"];
+    assert_eq!(ids(&packaged), rows.map(|row| format!("Chromium {row}")));
+    assert_eq!(ids(&snap), rows.map(|row| format!("snap Chromium {row}")));
+}
+
+fn ids(choices: &[Choice]) -> Vec<&str> {
+    choices.iter().map(|choice| choice.id.as_str()).collect()
 }
