@@ -88,8 +88,10 @@ impl Delegate {
         let has_links = !waiting.is_empty();
         drop(waiting);
         if has_links && !self.ivars().picking.get() {
-            // Not at once: more links may be queued behind this one, and
-            // quitting while it is handled would drop them.
+            // They end the wait an earlier link left, and leave one of their
+            // own: more may be queued behind, and quitting while one is
+            // handled would drop them.
+            quit::cancel(self.mtm());
             self.work_through_waiting_links(quit::when_idle);
         }
     }
@@ -117,8 +119,6 @@ impl Delegate {
     }
 
     fn show_picker(&self, url: &str, choices: Vec<Choice>) {
-        // A quit waiting since an earlier link must not end this picker.
-        quit::cancel(self.mtm());
         self.ivars().picking.set(true);
         let delegate = self.retain();
         let on_finish = Box::new(move || delegate.picker_finished());
