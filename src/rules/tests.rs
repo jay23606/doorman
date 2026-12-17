@@ -1,0 +1,184 @@
+use super::*;
+use crate::choice::Target;
+use std::path::PathBuf;
+
+const MONDAY_NOON: Moment = Moment {
+    weekday: 1,
+    minute: 12 * 60,
+};
+const LINK: &str = "https://x.y";
+
+fn rule(json: &str) -> Rule {
+    parse::rules(&format!("[{json}]")).unwrap().remove(0)
+}
+
+fn sender(names: &[&str]) -> Sender {
+    let names = names.iter().map(|name| (*name).into()).collect();
+    Sender { names }
+}
+
+fn slack() -> Sender {
+    sender(&["com.tinyspeck.slackmacgap", "Slack"])
+}
+
+fn brave(profile: Option<&str>, program: &str) -> Choice {
+    let (program, args) = (program.into(), vec![]);
+    Choice {
+        browser: "Brave".into(),
+        profile: profile.map(String::from),
+        app: String::new(),
+        picture: None,
+        target: Target::Run { program, args },
+        id: String::new(),
+    }
+}
+
+/// A rules file of its own for one test, holding `json`.
+fn file(name: &str, json: &str) -> PathBuf {
+    let name = format!("doorman-rules-{name}-{}.json", std::process::id());
+    let path = std::env::temp_dir().join(name);
+    fs::write(&path, json).unwrap();
+    path
+}
+
+fn opens(name: &str, json: &str, choices: &[Choice]) -> bool {
+    let file = file(name, json);
+    let opened = open_by_rule(&file, LINK, None, choices);
+    fs::remove_file(file).unwrap();
+    opened
+}
+
+#[test]
+fn matches_a_rule_without_conditions_always() {
+    assert!(rule(r#"{"browser":"B"}"#).matches(LINK, None, MONDAY_NOON));
+}
+
+#[test]
+fn matches_the_sender_by_name_or_bundle_id_in_any_case() {
+    let by = |app: &str| rule(&format!(r#"{{"app":"{app}","browser":"B"}}"#));
+    let matches = |app| by(app).matches(LINK, Some(&slack()), MONDAY_NOON);
+    assert!(matches("slack"));
+    assert!(matches("COM.TinySpeck.SlackMacGap"));
+    assert!(!matches("Mail"));
+    assert!(!by("Slack").matches(LINK, None, MONDAY_NOON));
+    assert!(!by("").matches(LINK, Some(&Sender::default()), MONDAY_NOON));
+}
+
+#[test]
+fn matches_the_sender_by_any_of_its_names() {
+    // WhatsApp shows its name behind a mark nobody sees or types.
+    let names = ["net.whatsapp.WhatsApp", "\u{200e}WhatsApp", "WhatsApp"];
+    let named = rule(r#"{"app":"whatsapp","browser":"B"}"#);
+    assert!(named.matches(LINK, Some(&sender(&names)), MONDAY_NOON));
+    assert!(!named.matches(LINK, Some(&sender(&names[..2])), MONDAY_NOON));
+}
+
+#[test]
+fn matches_text_anywhere_in_the_link_in_any_case() {
+    let with = |text: &str| rule(&format!(r#"{{"url":"{text}","browser":"B"}}"#));
+    let matches = |text, link| with(text).matches(link, None, MONDAY_NOON);
+    assert!(matches("github", "https://github.com/rust-lang/rust"));
+    assert!(matches("GitHub.com/", "https://GITHUB.com/"));
+    let wrapped = "https://slack-redir.net/link?url=https%3A%2F%2Fgithub.com";
+    assert!(matches("github", wrapped));
+    assert!(!matches("github", "https://gitlab.com/"));
+}
+
+#[test]
+fn matches_only_on_the_days_given() {
+    let on = |day: &str| rule(&format!(r#"{{"days":["{day}"],"browser":"B"}}"#));
+    assert!(on("Mon").matches(LINK, None, MONDAY_NOON));
+    assert!(!on("Tue").matches(LINK, None, MONDAY_NOON));
+}
+
+#[test]
+fn needs_every_condition_given_to_hold() {
+    let all =
+        rule(r#"{"url":"x.y","app":"Slack","days":["Mon"],"hours":"09:00-18:00","browser":"B"}"#);
+    let slack = slack();
+    assert!(all.matches(LINK, Some(&slack), MONDAY_NOON));
+    assert!(!all.matches("https://a.b", Some(&slack), MONDAY_NOON));
+    assert!(!all.matches(LINK, None, MONDAY_NOON));
+    let tuesday = Moment {
+        weekday: 2,
+        ..MONDAY_NOON
+    };
+    assert!(!all.matches(LINK, Some(&slack), tuesday));
+    let evening = Moment {
+        minute: 1200,
+        ..MONDAY_NOON
+    };
+    assert!(!all.matches(LINK, Some(&slack), evening));
+}
+
+#[test]
+fn names_a_row_as_the_panel_does_in_any_case() {
+    let rows = [brave(Some("Work"), "a"), brave(None, "b")];
+    let title = |json: &str| rule(json).row.only_in(&rows).map(Choice::title);
+    assert_eq!(
+        title(r#"{"browser":"Brave","profile":"Work"}"#),
+        Some("Work")
+    );
+    assert_eq!(title(r#"{"browser":"Brave"}"#), Some("Brave"));
+    assert_eq!(
+        title(r#"{"browser":"brave","profile":"WORK"}"#),
+        Some("Work")
+    );
+    assert_eq!(title(r#"{"browser":"Brave","profile":"Home"}"#), None);
+    assert_eq!(title(r#"{"browser":"Chrome"}"#), None);
+}
+
+#[test]
+fn opens_with_the_first_rule_that_matches() {
+    let json = r#"[{"app":"Slack","browser":"Brave","profile":"Broken"},
+        {"browser":"Brave"},{"browser":"Brave","profile":"Broken"}]"#;
+    let rows = [
+        brave(Some("Broken"), "/nonexistent/browser"),
+        brave(None, "/usr/bin/true"),
+    ];
+    assert!(opens("first", json, &rows));
+}
+
+#[test]
+fn passes_over_a_rule_for_text_the_link_lacks() {
+    let json = r#"[{"url":"github","browser":"Brave","profile":"Broken"},
+        {"url":"X.Y","browser":"Brave"}]"#;
+    let rows = [
+        brave(Some("Broken"), "/nonexistent/browser"),
+        brave(None, "/usr/bin/true"),
+    ];
+    assert!(opens("url", json, &rows));
+}
+
+#[test]
+fn asks_when_the_matching_rule_names_a_row_that_is_gone() {
+    let json = r#"[{"browser":"Brave","profile":"Gone"},{"browser":"Brave"}]"#;
+    assert!(!opens("gone", json, &[brave(None, "/usr/bin/true")]));
+}
+
+#[test]
+fn asks_when_two_rows_share_the_names_the_rule_gives() {
+    // Case does not tell them apart either.
+    let rows = [
+        brave(Some("Work"), "/usr/bin/true"),
+        brave(Some("WORK"), "/usr/bin/true"),
+    ];
+    let json = r#"[{"browser":"Brave","profile":"Work"}]"#;
+    assert!(!opens("twins", json, &rows));
+}
+
+#[test]
+fn asks_when_the_browser_cannot_be_launched() {
+    let rows = [brave(None, "/nonexistent/browser")];
+    assert!(!opens("failed", r#"[{"browser":"Brave"}]"#, &rows));
+}
+
+#[test]
+fn asks_without_a_rules_file_or_with_a_bad_one() {
+    let rows = [brave(None, "/usr/bin/true")];
+    assert!(!opens("bad", r#"[{"browser":"Brave"},{}]"#, &rows));
+    let missing = Path::new("/nonexistent/rules.json");
+    assert!(read(missing).is_empty());
+    // A directory is there but cannot be read as a file.
+    assert!(read(&std::env::temp_dir()).is_empty());
+}

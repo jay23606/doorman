@@ -5,6 +5,7 @@
 ### Added
 
 - Drag rows by their handle to reorder browsers and profiles.
+- macOS rules skip the panel by link text, time or source app; Option shows it.
 
 ### Changed
 
@@ -15,6 +16,7 @@
 - A failed Safari profile link opens in Safari anyway; a private one says so.
 - Browsers opened behind a terminal using secure keyboard entry, or 2 s late.
 - A Safari row could open a blank window beside the link's.
+- Two links sent to Safari at once could share a window, losing one of them.
 - A busy Safari could wipe the remembered Safari profiles.
 - Safari profiles removed while it was closed drop out, with Full Disk Access.
 
