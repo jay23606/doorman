@@ -21,7 +21,7 @@ fn slack() -> Sender {
     sender(&["com.tinyspeck.slackmacgap", "Slack"])
 }
 
-fn choice(profile: Option<&str>, program: &str) -> Choice {
+fn brave(profile: Option<&str>, program: &str) -> Choice {
     let (program, args) = (program.into(), vec![]);
     Choice {
         browser: "Brave".into(),
@@ -113,7 +113,7 @@ fn needs_every_condition_given_to_hold() {
 
 #[test]
 fn names_a_row_exactly_as_the_panel_does() {
-    let rows = [choice(Some("Work"), "a"), choice(None, "b")];
+    let rows = [brave(Some("Work"), "a"), brave(None, "b")];
     let title = |json: &str| rule(json).choice_in(&rows).map(Choice::title);
     assert_eq!(
         title(r#"{"browser":"Brave","profile":"Work"}"#),
@@ -129,8 +129,8 @@ fn opens_with_the_first_rule_that_matches() {
     let json = r#"[{"app":"Slack","browser":"Brave","profile":"Broken"},
         {"browser":"Brave"},{"browser":"Brave","profile":"Broken"}]"#;
     let rows = [
-        choice(Some("Broken"), "/nonexistent/browser"),
-        choice(None, "/usr/bin/true"),
+        brave(Some("Broken"), "/nonexistent/browser"),
+        brave(None, "/usr/bin/true"),
     ];
     assert!(opens("first", json, &rows));
 }
@@ -140,8 +140,8 @@ fn passes_over_a_rule_for_text_the_link_lacks() {
     let json = r#"[{"url":"github","browser":"Brave","profile":"Broken"},
         {"url":"X.Y","browser":"Brave"}]"#;
     let rows = [
-        choice(Some("Broken"), "/nonexistent/browser"),
-        choice(None, "/usr/bin/true"),
+        brave(Some("Broken"), "/nonexistent/browser"),
+        brave(None, "/usr/bin/true"),
     ];
     assert!(opens("url", json, &rows));
 }
@@ -149,14 +149,14 @@ fn passes_over_a_rule_for_text_the_link_lacks() {
 #[test]
 fn asks_when_the_matching_rule_names_a_row_that_is_gone() {
     let json = r#"[{"browser":"Brave","profile":"Gone"},{"browser":"Brave"}]"#;
-    assert!(!opens("gone", json, &[choice(None, "/usr/bin/true")]));
+    assert!(!opens("gone", json, &[brave(None, "/usr/bin/true")]));
 }
 
 #[test]
 fn asks_when_two_rows_share_the_names_the_rule_gives() {
     let rows = [
-        choice(Some("Work"), "/usr/bin/true"),
-        choice(Some("Work"), "/usr/bin/true"),
+        brave(Some("Work"), "/usr/bin/true"),
+        brave(Some("Work"), "/usr/bin/true"),
     ];
     let json = r#"[{"browser":"Brave","profile":"Work"}]"#;
     assert!(!opens("twins", json, &rows));
@@ -164,13 +164,13 @@ fn asks_when_two_rows_share_the_names_the_rule_gives() {
 
 #[test]
 fn asks_when_the_browser_cannot_be_launched() {
-    let rows = [choice(None, "/nonexistent/browser")];
+    let rows = [brave(None, "/nonexistent/browser")];
     assert!(!opens("failed", r#"[{"browser":"Brave"}]"#, &rows));
 }
 
 #[test]
 fn asks_without_a_rules_file_or_with_a_bad_one() {
-    let rows = [choice(None, "/usr/bin/true")];
+    let rows = [brave(None, "/usr/bin/true")];
     assert!(!opens("bad", r#"[{"browser":"Brave"},{}]"#, &rows));
     let missing = Path::new("/nonexistent/rules.json");
     assert!(read(missing).is_empty());
