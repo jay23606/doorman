@@ -88,6 +88,7 @@ fn flatpak_choices(home: &Path) -> Vec<Choice> {
     exports.iter().flat_map(found).collect()
 }
 
+/// The folder `variable` names, or `fallback` when it names none.
 #[cfg(target_os = "linux")]
 fn dir_from_env(variable: &str, fallback: PathBuf) -> PathBuf {
     // Empty counts as unset, or paths would hang off the current folder.
@@ -115,10 +116,8 @@ fn order_file() -> PathBuf {
 /// Where Chrome looks for its data too.
 #[cfg(target_os = "linux")]
 fn config_dir() -> PathBuf {
-    // Empty counts as unset, or paths would hang off the current folder.
-    let config = env::var_os("XDG_CONFIG_HOME").filter(|dir| !dir.is_empty());
     let home = env::var("HOME").unwrap_or_default();
-    config.map_or_else(|| Path::new(&home).join(".config"), PathBuf::from)
+    dir_from_env("XDG_CONFIG_HOME", Path::new(&home).join(".config"))
 }
 
 #[cfg(test)]
