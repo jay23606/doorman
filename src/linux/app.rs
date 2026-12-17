@@ -2,7 +2,7 @@
 //! picker for each in turn, and quits when none are left.
 
 use super::picker;
-use doorman::{all_choices, launch};
+use doorman::{all_choices, choice::Choice, launch};
 use gtk::{gdk, gio, glib, prelude::*};
 use std::{
     cell::{Cell, RefCell},
@@ -14,10 +14,22 @@ use std::{
 
 const ID: &str = "io.github.joaquinromera.Doorman";
 
-#[derive(Default)]
 struct Links {
     waiting: RefCell<VecDeque<String>>,
     picking: Cell<bool>,
+    /// Finds the rows there are to open a link with; tests give their own.
+    find_choices: fn() -> Vec<Choice>,
+}
+
+impl Links {
+    fn new(find_choices: fn() -> Vec<Choice>) -> Rc<Self> {
+        let (waiting, picking) = Default::default();
+        Rc::new(Self {
+            waiting,
+            picking,
+            find_choices,
+        })
+    }
 }
 
 /// Run the app. A link clicked while a picker is up reaches this same
@@ -25,7 +37,7 @@ struct Links {
 pub fn run() -> glib::ExitCode {
     let app = single_instance();
     app.connect_startup(|_| load_style());
-    let links = Rc::new(Links::default());
+    let links = Links::new(all_choices);
     app.connect_command_line(move |app, command_line| {
         let cwd = command_line.cwd().unwrap_or_default();
         let args = command_line.arguments().into_iter().skip(1);
@@ -66,7 +78,7 @@ fn show_next_picker(app: &gtk::Application, links: &Rc<Links>) {
     let Some(url) = url else { return };
     let (next_app, next_links) = (app.clone(), links.clone());
     let on_finish = move || show_next_picker(&next_app, &next_links);
-    picker::show(app, url, all_choices(), on_finish);
+    picker::show(app, url, (links.find_choices)(), on_finish);
 }
 
 fn load_style() {
@@ -85,7 +97,7 @@ mod tests {
 
     #[gtk::test]
     fn shows_one_picker_at_a_time_for_the_browsable_links() {
-        let (app, links) = (testing::application(), Rc::new(Links::default()));
+        let (app, links) = (testing::application(), Links::new(all_choices));
         let urls = ["https://a.example", "javascript://x", "https://b.example"];
         pick_for(&app, &links, urls.into_iter().map(String::from));
         assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 1));
@@ -97,7 +109,7 @@ mod tests {
 
     #[gtk::test]
     fn queues_a_link_that_arrives_while_a_picker_is_up() {
-        let (app, links) = (testing::application(), Rc::new(Links::default()));
+        let (app, links) = (testing::application(), Links::new(all_choices));
         for url in ["https://a.example", "https://b.example"] {
             pick_for(&app, &links, [url.to_string()].into_iter());
         }
