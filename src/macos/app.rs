@@ -44,7 +44,7 @@ define_class!(
         // Lets `doorman <url>` try the picker from a terminal.
         #[unsafe(method(applicationDidFinishLaunching:))]
         fn did_finish_launching(&self, _notification: &NSNotification) {
-            self.pick_for(std::env::args().skip(1), None);
+            self.take_links(std::env::args().skip(1), None);
         }
 
         #[unsafe(method(application:openURLs:))]
@@ -53,7 +53,7 @@ define_class!(
             // Only readable now, while the event that brought the links is current.
             let sender = sender::current();
             let urls = urls.iter().filter_map(|url| url.absoluteString());
-            self.pick_for(urls.map(|url| url.to_string()), sender);
+            self.take_links(urls.map(|url| url.to_string()), sender);
         }
     }
 );
@@ -79,7 +79,9 @@ impl Delegate {
         early.unwrap_or_else(doorman::all_choices)
     }
 
-    fn pick_for(&self, urls: impl Iterator<Item = String>, sender: Option<Sender>) {
+    /// Queue the links that can be browsed and, unless a picker is up, work
+    /// through them.
+    fn take_links(&self, urls: impl Iterator<Item = String>, sender: Option<Sender>) {
         let mut waiting = self.ivars().waiting.borrow_mut();
         let browsable = urls.filter(|url| launch::is_browsable(url));
         waiting.extend(browsable.map(|url| Link {
@@ -89,15 +91,15 @@ impl Delegate {
         let has_links = !waiting.is_empty();
         drop(waiting);
         if has_links && !self.ivars().picking.get() {
-            self.show_next_picker();
+            self.work_through_waiting_links();
         }
     }
 
-    /// Show the picker for the next link no rule opens, or quit when none is
-    /// left.
+    /// Open the waiting links as the rules say, up to one that needs the
+    /// picker, and show it; quit when none is left.
     // shortcut: links a rule opens go out back to back, so two for Safari
     // profiles run their scripts at once; wait for each if they collide.
-    fn show_next_picker(&self) {
+    fn work_through_waiting_links(&self) {
         while let Some(link) = self.next_link() {
             let choices = self.choices();
             timing::mark("choices found");
@@ -123,7 +125,7 @@ impl Delegate {
 
     fn picker_finished(&self) {
         self.ivars().picking.set(false);
-        self.show_next_picker();
+        self.work_through_waiting_links();
     }
 }
 
