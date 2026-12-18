@@ -3,6 +3,9 @@
 use crate::choice::Target;
 use std::{io, process::Command, thread};
 
+#[cfg(target_os = "linux")]
+mod linux;
+
 /// Only web links and local files get through, since the URL ends up as a
 /// program argument.
 pub fn is_browsable(url: &str) -> bool {
@@ -19,20 +22,11 @@ pub fn is_browsable(url: &str) -> bool {
 pub fn open(target: &Target, url: &str) -> io::Result<()> {
     let mut command = command(target, url);
     #[cfg(target_os = "linux")]
-    detach(&mut command);
+    linux::detach(&mut command);
     let mut child = command.spawn()?;
     // Reap it so finished launches don't linger as zombie processes.
     thread::spawn(move || child.wait());
     Ok(())
-}
-
-/// A browser that was not running starts as our child: keep it from writing
-/// to the terminal Doorman was run from, and from getting its signals.
-#[cfg(target_os = "linux")]
-fn detach(command: &mut Command) {
-    use std::{os::unix::process::CommandExt, process::Stdio};
-    command.stdin(Stdio::null()).process_group(0);
-    command.stdout(Stdio::null()).stderr(Stdio::null());
 }
 
 fn command(target: &Target, url: &str) -> Command {
@@ -63,16 +57,6 @@ mod tests {
         assert!(!is_browsable("--profile-directory=x"));
         assert!(is_browsable("file:///Users/me/page.html"));
         assert!(!is_browsable("javascript://alert(1)"));
-    }
-
-    #[cfg(target_os = "linux")]
-    #[test]
-    fn silences_what_it_launches() {
-        let mut noisy = Command::new("/bin/sh");
-        noisy.args(["-c", "echo out; echo err >&2"]);
-        detach(&mut noisy);
-        let output = noisy.output().unwrap();
-        assert!(output.stdout.is_empty() && output.stderr.is_empty());
     }
 
     fn run(program: &str) -> Target {
