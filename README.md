@@ -245,9 +245,10 @@ changes no line with mutants in it, so only the full run catches that.
 
 When a mutant is missed, write the test that would have failed. If the
 mutant behaves exactly like the original, so that no test could tell
-them apart, add it to `exclude_re` in `.cargo/mutants.toml` with the
-reason. The script leaves out the files the platform does not build,
-and on macOS the panel and Safari's menu, as coverage does.
+them apart, or only differs where the tests cannot run, such as X11 for
+tests run under Wayland, add it to `exclude_re` in `.cargo/mutants.toml`
+with the reason. The script leaves out the files the platform does not
+build, and on macOS the panel and Safari's menu, as coverage does.
 
 ## Privacy
 
