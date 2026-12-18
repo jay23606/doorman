@@ -29,9 +29,29 @@ mod tests {
         assert_eq!(first_letter(""), "");
     }
 
+    const BLACK: u32 = 0xFF00_0000;
+    const WHITE: u32 = 0xFFFF_FFFF;
+
     #[test]
     fn writes_dark_on_light_circles_and_light_on_dark_ones() {
-        assert_eq!(text_color_on(0xFFFF_F176), 0xFF00_0000);
-        assert_eq!(text_color_on(0xFF1A_73E8), 0xFFFF_FFFF);
+        assert_eq!(text_color_on(0xFFFF_F176), BLACK);
+        assert_eq!(text_color_on(0xFF1A_73E8), WHITE);
+    }
+
+    #[test]
+    fn takes_a_circle_as_light_only_past_160_of_255() {
+        assert_eq!(text_color_on(0xFFA0_A0A0), WHITE);
+        assert_eq!(text_color_on(0xFFA1_A1A1), BLACK);
+    }
+
+    #[test]
+    fn counts_green_as_the_brightest_and_blue_as_the_darkest() {
+        // No color alone is light, not even green, which counts the most.
+        for alone in [0xFFFF_0000, 0xFF00_FF00, 0xFF00_00FF] {
+            assert_eq!(text_color_on(alone), WHITE, "{alone:X}");
+        }
+        assert_eq!(text_color_on(0xFFFF_FF00), BLACK, "yellow");
+        assert_eq!(text_color_on(0xFF00_FFFF), BLACK, "cyan");
+        assert_eq!(text_color_on(0xFFFF_00FF), WHITE, "magenta");
     }
 }
