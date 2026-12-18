@@ -192,6 +192,7 @@ work but are untested.
 ```sh
 cargo test                       # unit, integration and latency tests
 scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
+cargo deny check                 # advisories, licenses, sources; cargo-deny
 # the rest is macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
 ```
@@ -218,6 +219,15 @@ macOS app and a Linux build.
 On Linux the window tests need a display: `scripts/headless.sh cargo test`
 gives them a hidden one, using weston. CI requires every measured line to
 be tested; the macOS panel and Safari's menu are not measured.
+
+`cargo deny check` holds the crates in `Cargo.lock` to `deny.toml`: no
+known advisory or yanked release, only the licenses listed, only crates.io.
+CI runs it when a manifest, the lock file or the policy changes, and every
+Monday, since advisories come out with nothing changing here. When one
+fails it, `cargo update -p <crate>` to a fixed release usually clears it;
+if there is none, or the advisory does not reach Doorman, add it to
+`ignore` in `deny.toml` with the reason. CI also stops when `Cargo.toml`
+has moved on without `Cargo.lock`: build once and commit the lock file.
 
 ## Privacy
 
