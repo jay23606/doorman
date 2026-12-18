@@ -24,9 +24,8 @@ fn source(
     source.connect_prepare(move |source, x, y| {
         let list = list.upgrade()?;
         let carried = u32::try_from(carry(grabbed(&list, x, y)?)?).ok()?;
-        if let Some((picture, (held_x, held_y))) = row_picture(&list, x, y) {
-            source.set_icon(Some(&picture), held_x, held_y);
-        }
+        let (picture, (held_x, held_y)) = row_picture(&list, x, y)?;
+        source.set_icon(Some(&picture), held_x, held_y);
         Some(gdk::ContentProvider::for_value(&carried.to_value()))
     });
     source
