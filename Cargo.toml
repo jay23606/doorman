@@ -21,3 +21,7 @@ rusqlite = "0.37"
 
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = { version = "0.11.5", package = "gtk4", features = ["v4_12"] }
+
+[dev-dependencies]
+# Without fork and timeout, which run each case in a child process.
+proptest = { version = "1.12", default-features = false, features = ["std"] }

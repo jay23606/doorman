@@ -87,3 +87,81 @@ mod tests {
         assert_eq!(held, [false, true, true, true, false]);
     }
 }
+
+#[cfg(test)]
+mod properties {
+    use super::*;
+    use proptest::prelude::*;
+
+    const MINUTES: u16 = 24 * 60;
+
+    fn clock() -> impl Strategy<Value = u16> {
+        0..MINUTES
+    }
+
+    fn written(minute: u16) -> String {
+        format!("{:02}:{:02}", minute / 60, minute % 60)
+    }
+
+    /// Hours as the README writes them, with one character swapped for
+    /// another: near misses, which any text would almost never be.
+    fn nearly_hours() -> impl Strategy<Value = String> {
+        let other = prop::sample::select("0123456789:+- ".chars().collect::<Vec<_>>());
+        (clock(), clock(), 0..11usize, other).prop_map(|(start, end, at, other)| {
+            let text = format!("{}-{}", written(start), written(end));
+            let mut chars: Vec<char> = text.chars().collect();
+            chars[at] = other;
+            chars.into_iter().collect()
+        })
+    }
+
+    /// The oracle: a walk round the clock from the start to the end, a
+    /// minute at a time, slow and plainly right.
+    fn walked(start: u16, end: u16) -> Vec<bool> {
+        let mut held = vec![false; usize::from(MINUTES)];
+        let mut minute = start;
+        while minute != end {
+            held[usize::from(minute)] = true;
+            minute = (minute + 1) % MINUTES;
+        }
+        held
+    }
+
+    proptest! {
+        #[test]
+        fn reads_any_text_without_panicking(text in "\\PC*") {
+            let _ = Hours::parse(&text);
+        }
+
+        #[test]
+        fn reads_hours_only_in_the_shape_hh_mm_hh_mm(text in nearly_hours()) {
+            if Hours::parse(&text).is_ok() {
+                let shape = text.char_indices().all(|(at, c)| match at {
+                    2 | 8 => c == ':',
+                    5 => c == '-',
+                    _ => c.is_ascii_digit(),
+                });
+                prop_assert!(shape && text.len() == 11, "{text}");
+            }
+        }
+
+        /// Every minute of the day: a minute picked at random would land
+        /// on an end, where mistakes hide, once in 720 cases.
+        #[test]
+        fn holds_as_a_walk_from_the_start_to_the_end(start in clock(), end in clock()) {
+            prop_assume!(start != end);
+            let (hours, walked) = (Hours { start, end }, walked(start, end));
+            let wrong = (0..MINUTES).find(|&at| hours.contains(at) != walked[usize::from(at)]);
+            prop_assert_eq!(wrong, None);
+        }
+
+        /// No oracle needed: two answers of the code must agree.
+        #[test]
+        fn with_its_ends_swapped_holds_the_rest_of_the_day(start in clock(), end in clock()) {
+            prop_assume!(start != end);
+            let (hours, swapped) = (Hours { start, end }, Hours { start: end, end: start });
+            let both = (0..MINUTES).find(|&at| hours.contains(at) == swapped.contains(at));
+            prop_assert_eq!(both, None);
+        }
+    }
+}
