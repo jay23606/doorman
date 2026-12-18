@@ -23,8 +23,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          # The base branch too, to tell what the pull request changed.
-          fetch-depth: 0
+          # On a pull request this is the merge commit GitHub made; 2 also
+          # fetches its parents, the base it merged onto among them.
+          fetch-depth: 2
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev weston
       - uses: dtolnay/rust-toolchain@stable
@@ -34,11 +35,12 @@ jobs:
       - uses: taiki-e/install-action@v2
         with:
           tool: cargo-mutants@27.1.0
+      # The changes in the tree being tested: the merge commit against its
+      # first parent. The base branch's tip can move on after that commit
+      # is made, and a rerun tests the same commit.
       - if: github.event_name == 'pull_request'
-        env:
-          BASE: ${{ github.base_ref }}
         run: |
-          git diff "origin/$BASE.." > changes.diff
+          git diff HEAD^1 HEAD > changes.diff
           scripts/mutants.sh --in-diff changes.diff
       - if: github.event_name != 'pull_request'
         run: scripts/mutants.sh
