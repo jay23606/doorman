@@ -137,18 +137,17 @@ fn quit_command(scratch: &Path) -> Command {
 }
 
 /// Windows has no pkill: PowerShell ends each Chrome process whose command
-/// line holds `scratch`. Helpers that ended with the browser before their
-/// turn are passed over.
+/// line holds `scratch`. The path comes in through the environment and is
+/// matched as plain text, so no quote or bracket in it reads as PowerShell.
+/// Helpers that ended with the browser before their turn are passed over.
 #[cfg(windows)]
 fn quit_command(scratch: &Path) -> Command {
-    let script = format!(
-        "Get-CimInstance Win32_Process -Filter \"name = 'chrome.exe'\" | \
-         Where-Object CommandLine -like '*{}*' | \
+    let script = "Get-CimInstance Win32_Process -Filter \"name = 'chrome.exe'\" | \
+         Where-Object { $_.CommandLine -and $_.CommandLine.Contains($env:DOORMAN_SCRATCH) } | \
          Invoke-CimMethod -MethodName Terminate -ErrorAction SilentlyContinue | \
-         Out-Null",
-        scratch.display()
-    );
+         Out-Null";
     let mut powershell = Command::new("powershell");
-    powershell.args(["-NoProfile", "-Command", &script]);
+    powershell.args(["-NoProfile", "-Command", script]);
+    powershell.env("DOORMAN_SCRATCH", scratch);
     powershell
 }
