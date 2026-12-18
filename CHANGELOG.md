@@ -16,6 +16,7 @@
 
 ### Fixed
 
+- Rules and the search field match in any case beyond English: Straße, STRASSE.
 - A failed Safari profile link opens in Safari anyway; a private one says so.
 - Browsers opened behind a terminal using secure keyboard entry, or 2 s late.
 - A Safari row could open a blank window beside the link's.

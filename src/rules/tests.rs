@@ -21,7 +21,7 @@ fn slack() -> Sender {
     sender(&["com.tinyspeck.slackmacgap", "Slack"])
 }
 
-fn brave(profile: Option<&str>, program: &str) -> Choice {
+pub(super) fn brave(profile: Option<&str>, program: &str) -> Choice {
     let (program, args) = (program.into(), vec![]);
     Choice {
         browser: "Brave".into(),

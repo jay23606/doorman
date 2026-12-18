@@ -106,9 +106,17 @@ mod tests {
     /// What holds for any row and anything typed in the search field.
     mod properties {
         use super::*;
+        use crate::any_case::tests::names;
         use proptest::prelude::*;
 
         proptest! {
+            #[test]
+            fn finds_a_row_by_its_title_typed_in_any_case(title in names()) {
+                let row = chrome(Some(&title));
+                prop_assert!(row.matches(&title.to_uppercase()), "in capitals");
+                prop_assert!(row.matches(&title.to_lowercase()), "in small letters");
+            }
+
             /// Three letters, so that titles and words often share some.
             #[test]
             fn typing_more_never_shows_more_rows(

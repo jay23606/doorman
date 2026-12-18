@@ -1,7 +1,9 @@
-//! What holds for every rules file, not only the examples in tests.rs.
+//! What holds for every rules file and every name, not only the examples
+//! in tests.rs.
 
-use super::parse;
-use proptest::prelude::*;
+use super::{Sender, contains_ignoring_case, parse, row::RowName, tests::brave};
+use crate::any_case::tests::names;
+use proptest::{prelude::*, sample::Index};
 use serde_json::{Map, Value};
 
 /// The keys the README lists.
@@ -66,6 +68,16 @@ fn rules_file() -> impl Strategy<Value = Value> {
     prop_oneof![9 => list.prop_map(Value::from), 1 => any_json()]
 }
 
+/// A name, and any run of its characters.
+fn name_and_part() -> impl Strategy<Value = (String, String)> {
+    (names(), any::<Index>(), any::<Index>()).prop_map(|(name, one, other)| {
+        let chars: Vec<char> = name.chars().collect();
+        let (one, other) = (one.index(chars.len() + 1), other.index(chars.len() + 1));
+        let part = chars[one.min(other)..one.max(other)].iter().collect();
+        (name, part)
+    })
+}
+
 proptest! {
     #[test]
     fn reads_any_text_without_panicking(text in "\\PC*") {
@@ -85,5 +97,29 @@ proptest! {
                 prop_assert!(rule.days.iter().flatten().all(|&day| day < 7));
             }
         }
+    }
+
+    #[test]
+    fn a_link_holds_any_part_of_itself_in_any_case((link, part) in name_and_part()) {
+        let (upper, lower) = (part.to_uppercase(), part.to_lowercase());
+        prop_assert!(contains_ignoring_case(&link, &upper), "part in capitals {upper:?}");
+        prop_assert!(contains_ignoring_case(&link, &lower), "part in small letters {lower:?}");
+        let upper = link.to_uppercase();
+        prop_assert!(contains_ignoring_case(&upper, &part), "link in capitals {upper:?}");
+    }
+
+    #[test]
+    fn a_sender_goes_by_any_of_its_names_in_any_case(name in names()) {
+        let sender = Sender { names: vec!["com.example.app".into(), name.clone()] };
+        prop_assert!(sender.is_called(&name.to_uppercase()), "in capitals");
+        prop_assert!(sender.is_called(&name.to_lowercase()), "in small letters");
+    }
+
+    #[test]
+    fn a_rule_names_its_row_in_any_case(profile in names()) {
+        let rows = [brave(Some(&profile), "browser")];
+        let (browser, profile) = ("BRAVE".into(), Some(profile.to_uppercase()));
+        let in_capitals = RowName { browser, profile };
+        prop_assert!(in_capitals.only_in(&rows).is_ok(), "{in_capitals}");
     }
 }
