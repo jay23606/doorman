@@ -78,12 +78,13 @@ when it is missing. It has not driven a real Safari yet.
 
 ## Speed
 
-Click to panel takes about 290 ms on a quiet machine. About 180 ms of it
-is macOS starting the process and AppKit, before any of Doorman's
-code runs, so no cache helps there. Building and showing the panel takes
-about 60 ms; the measured parts are window creation (~12 ms), building the
-rows (~13 ms), fitting the panel's size (~13 ms) and putting it on screen
-(~24 ms).
+Click to panel took about 290 ms on a quiet machine, measured on
+2026-12-03; run `scripts/bench-launch.py` again before relying on it.
+About 180 ms of it is macOS starting the process and AppKit, before any of
+Doorman's code runs, so no cache helps there. Building and showing the
+panel takes about 60 ms; the measured parts are window creation (~12 ms),
+building the rows (~13 ms), fitting the panel's size (~13 ms) and putting
+it on screen (~24 ms).
 
 Staying resident, hidden between links, would drop it to roughly 20-40
 ms, at the cost of a process always running.
