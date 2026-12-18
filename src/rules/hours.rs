@@ -21,10 +21,10 @@ impl Hours {
     /// A start later than the end wraps past midnight.
     pub(super) fn contains(&self, minute: u16) -> bool {
         let (after_start, before_end) = (minute >= self.start, minute < self.end);
-        if self.start < self.end {
-            after_start && before_end
-        } else {
+        if self.start > self.end {
             after_start || before_end
+        } else {
+            after_start && before_end
         }
     }
 }
