@@ -50,4 +50,13 @@ mod tests {
         assert_eq!(command(Key::_3, ModifierType::empty()), None);
         assert_eq!(command(Key::_3, control | ModifierType::SHIFT_MASK), None);
     }
+
+    #[test]
+    fn opens_no_row_when_alt_or_super_is_held_with_control() {
+        // Ctrl+Alt+digit and Super+digit belong to the desktop on many.
+        let control = ModifierType::CONTROL_MASK;
+        for other in [ModifierType::ALT_MASK, ModifierType::SUPER_MASK] {
+            assert_eq!(command(Key::_3, control | other), None, "{other:?}");
+        }
+    }
 }

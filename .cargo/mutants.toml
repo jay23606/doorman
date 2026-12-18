@@ -31,4 +31,6 @@ exclude_re = [
     "replace < with <= in move_choice$",
     # > and >= differ only when the ends are equal, which parse refuses.
     "replace > with >= in Hours::contains$",
+    # Shift, Alt and Super share no bit, so | and ^ give the same set.
+    "replace \\| with \\^ in shortcut$",
 ]
