@@ -189,48 +189,8 @@ work but are untested.
 
 ## Development
 
-```sh
-cargo test                       # unit, property, integration and latency
-scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
-scripts/mutants.sh               # fails on unchecked code; cargo-mutants
-cargo deny check                 # advisories, licenses, sources; cargo-deny
-# the rest is macOS only
-scripts/bundle-macos.sh && scripts/bench-launch.py
-```
-
-`tests/latency.rs` fails when a step on the click-to-panel path passes its
-budget. `scripts/bench-launch.py` opens links the way a click does and
-prints each startup step, then median, p90 and worst click to panel; it
-fails when the median passes `--budget-ms`, 300 by default. Each run pops
-the panel up and takes keyboard focus for a moment. Move any `rules.json`
-away first: a matching rule skips the panel, and the bench waits for it.
-
-CI runs `tests/latency.rs` in release, apart from coverage, which would slow
-it down. It also times picking Chrome until it asks for the page, headless,
-and fails past 3 s: `cargo test --release --test open_latency -- --ignored`.
-Safari, and whether a window comes forward, have to be checked by hand, with
-your terminal's secure keyboard entry on.
-
-To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
-version and date, and set that version in `Cargo.toml` and
-`macos/Info.plist`. `Cargo.lock` records the version too: run
-`cargo update --workspace`, which changes that line alone, and commit it
-with the rest, or the release stops at its lock file check. Then push a `v`
-tag such as `v0.2.0`. The release takes its notes from that section, and
-carries the macOS app and a Linux build.
-
-The tests in `properties` modules state what holds for any input, such as
-"a saved order comes back however the rows are found", and proptest tries
-each on 256 inputs it makes up, then shrinks a failure to the smallest
-input that still fails. `PROPTEST_CASES=10000 cargo test` tries more.
-Failing cases are kept in `proptest-regressions/` and tried first from
-then on: commit them. When one fails, fix the code, or, if such input
-never reaches it, leave it out of the generator and say why there.
-
-On Linux the window tests need a display: `scripts/headless.sh cargo test`
-gives them a hidden one, using weston. On Windows, run the scripts from Git
-Bash, as CI does. CI requires every measured line to be tested; the macOS
-panel and Safari's menu are not measured.
+How to test Doorman, and what to do when a check fails, is in
+[TESTING.md](TESTING.md).
 
 `cargo deny check` holds the crates in `Cargo.lock` to `deny.toml`: no
 known advisory or yanked release, only the licenses listed, nothing from a
@@ -243,22 +203,13 @@ Doorman, add it to `ignore` in `deny.toml` with the reason. CI also stops
 when `Cargo.toml` has moved on without `Cargo.lock`: build once and commit
 the lock file.
 
-`scripts/mutants.sh` changes the code in one small way at a time, such as
-`<` into `<=` or a function returning an empty list, and runs the tests.
-Coverage says a line ran; this says whether any test would notice it
-going wrong. A change no test notices is a missed mutant, listed in
-`mutants.out/missed.txt`. CI tries the mutants in the lines a pull
-request changes, on macOS, Linux and Windows; `scripts/mutants.sh -j 4`
-tries them all, in five to ten minutes. A pull request that only weakens
-a test changes no line with mutants in it, so only the full run catches
-that.
-
-When a mutant is missed, write the test that would have failed. If the
-mutant behaves exactly like the original, so that no test could tell
-them apart, or only differs where the tests cannot run, such as X11 for
-tests run under Wayland, add it to `exclude_re` in `.cargo/mutants.toml`
-with the reason. The script leaves out the files the platform does not
-build, and on macOS the panel and Safari's menu, as coverage does.
+To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
+version and date, and set that version in `Cargo.toml` and
+`macos/Info.plist`. `Cargo.lock` records the version too: run
+`cargo update --workspace`, which changes that line alone, and commit it
+with the rest, or the release stops at its lock file check. Then push a `v`
+tag such as `v0.2.0`. The release takes its notes from that section, and
+carries the macOS app and a Linux build.
 
 ## Privacy
 
