@@ -1,0 +1,69 @@
+//! Discovery of Chrome-family browsers installed as Snaps or Flatpaks, against
+//! fake folders laid out the way each of the two does.
+#![cfg(target_os = "linux")]
+
+mod scratch;
+
+use doorman::{
+    choice::{Choice, Target},
+    chromium,
+};
+use scratch::Scratch;
+use std::{fs, path::PathBuf};
+
+/// A fake browser at `app` whose one profile, in `data_dir`, is named "Work".
+fn install_with_work_profile(scratch: &Scratch, app: &str, data_dir: &str) -> PathBuf {
+    let app = scratch.0.join(app);
+    fs::create_dir_all(app.parent().unwrap()).unwrap();
+    fs::write(&app, b"").unwrap();
+    let data_dir = scratch.0.join(data_dir);
+    fs::create_dir_all(&data_dir).unwrap();
+    let json = r#"{"profile":{"info_cache":{"Default":{"name":"Work"}}}}"#;
+    fs::write(data_dir.join("Local State"), json).unwrap();
+    app
+}
+
+#[test]
+fn finds_a_flatpak_browser_and_its_profiles() {
+    let scratch = Scratch::new("flatpak");
+    let data_dir = ".var/app/com.google.Chrome/config/google-chrome";
+    let app = install_with_work_profile(&scratch, "exports/bin/com.google.Chrome", data_dir);
+    let [bin, data] = ["exports/bin", ".var/app"].map(|dir| scratch.0.join(dir));
+    let choices = chromium::choices(chromium::FLATPAKS, &bin, &data);
+    let first = (choices[0].browser.as_str(), choices[0].title());
+    assert_eq!(first, ("Chrome", "Work"));
+    let program = app.to_string_lossy().into_owned();
+    let args = vec!["--profile-directory=Default".to_string()];
+    assert_eq!(choices[0].target, Target::Run { program, args });
+}
+
+#[test]
+fn finds_snap_browsers_and_their_profiles() {
+    let scratch = Scratch::new("snap");
+    install_with_work_profile(&scratch, "bin/chromium", "snap/chromium/common/chromium");
+    let brave_data = "snap/brave/current/.config/BraveSoftware/Brave-Browser";
+    install_with_work_profile(&scratch, "bin/brave", brave_data);
+    let choices = chromium::choices(chromium::SNAPS, &scratch.0.join("bin"), &scratch.0);
+    let work = choices.iter().filter(|c| c.title() == "Work");
+    let browsers: Vec<_> = work.map(|c| c.browser.as_str()).collect();
+    assert_eq!(browsers, ["Chromium", "Brave"]);
+}
+
+#[test]
+fn tells_apart_the_rows_of_a_browser_installed_two_ways() {
+    let scratch = Scratch::new("two-ways");
+    install_with_work_profile(&scratch, "bin/chromium", "config/chromium");
+    let snap_data = "snap/chromium/common/chromium";
+    install_with_work_profile(&scratch, "snap/bin/chromium", snap_data);
+    let [bin, config, snap_bin] = ["bin", "config", "snap/bin"].map(|dir| scratch.0.join(dir));
+    let packaged = chromium::choices(chromium::BROWSERS, &bin, &config);
+    let snap = chromium::choices_installed_as("snap", chromium::SNAPS, &snap_bin, &scratch.0);
+    // Saved orders hold the ids of packaged browsers, so those stay.
+    let rows = ["profile Default", "window Private", "window Guest"];
+    assert_eq!(ids(&packaged), rows.map(|row| format!("Chromium {row}")));
+    assert_eq!(ids(&snap), rows.map(|row| format!("snap Chromium {row}")));
+}
+
+fn ids(choices: &[Choice]) -> Vec<&str> {
+    choices.iter().map(|choice| choice.id.as_str()).collect()
+}

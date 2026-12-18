@@ -1,10 +1,13 @@
 //! Chrome-family discovery against real folders: a fake folder of installed
 //! browsers and a fake app data folder, laid out the way each platform does.
 
+mod scratch;
+
 use doorman::{
     choice::{Choice, Picture, Target},
     chromium,
 };
+use scratch::Scratch;
 use std::{fs, path::PathBuf};
 
 #[cfg(target_os = "macos")]
@@ -15,17 +18,7 @@ const CHROME: [&str; 2] = [
 #[cfg(target_os = "linux")]
 const CHROME: [&str; 2] = ["bin/google-chrome-stable", "config/google-chrome"];
 
-/// A scratch folder for one test, emptied when the test ends.
-struct Scratch(PathBuf);
-
 impl Scratch {
-    fn new(test: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("doorman-{test}-{}", std::process::id()));
-        let _ = fs::remove_dir_all(&dir);
-        fs::create_dir_all(&dir).unwrap();
-        Self(dir)
-    }
-
     fn install_chrome(&self) -> PathBuf {
         let app = self.0.join(CHROME[0]);
         fs::create_dir_all(app.parent().unwrap()).unwrap();
@@ -60,13 +53,7 @@ impl Scratch {
 
     fn choices(&self) -> Vec<Choice> {
         let [app, data] = CHROME.map(|path| self.0.join(path.split('/').next().unwrap()));
-        chromium::choices(&app, &data)
-    }
-}
-
-impl Drop for Scratch {
-    fn drop(&mut self) {
-        let _ = fs::remove_dir_all(&self.0);
+        chromium::choices(chromium::BROWSERS, &app, &data)
     }
 }
 

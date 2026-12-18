@@ -7,7 +7,8 @@ cd "$(dirname "$0")/.."
 report=target/coverage.lcov
 set -- --lcov --output-path "$report" \
     --lib --bins --test chromium_discovery --test discovery_on_this_machine \
-    --test binary --test save_order
+    --test binary --test save_order --test xdg_folders \
+    --test snap_and_flatpak --test row_ids
 if [ "$(uname)" = Darwin ]; then
     # shortcut: the AppKit panel and Safari's menu need a logged-in Mac with
     # permissions, so they are not measured; drop from here as tests cover them.

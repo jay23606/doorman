@@ -11,25 +11,46 @@ use std::{fs, path::Path};
 #[cfg_attr(target_os = "macos", path = "chromium/macos.rs")]
 mod platform;
 
-struct Browser {
+pub use platform::BROWSERS;
+#[cfg(target_os = "linux")]
+pub use platform::{FLATPAKS, SNAPS};
+
+/// A browser, and where one way of installing it puts things.
+pub struct Browser {
     name: &'static str,
     /// The .app bundle on macOS, the executable on Linux.
     app: &'static str,
-    /// Folder holding `Local State`, under the platform's folder for app data.
+    /// Folder holding `Local State`, under the folder for app data.
     data_dir: &'static str,
 }
 
-/// One choice per profile of every Chromium-family browser installed in
-/// `applications`, with profiles read from under `app_data`, followed by its
-/// private window and its guest mode.
-pub fn choices(applications: &Path, app_data: &Path) -> Vec<Choice> {
-    let installed = platform::BROWSERS
-        .iter()
-        .map(|b| (b, applications.join(b.app)));
+/// One choice per profile of each of `browsers` installed in `applications`,
+/// with profiles read from under `app_data`, followed by its private window
+/// and its guest mode.
+pub fn choices(browsers: &[Browser], applications: &Path, app_data: &Path) -> Vec<Choice> {
+    let installed = browsers.iter().map(|b| (b, applications.join(b.app)));
     let installed = installed.filter(|(_, app)| app.exists());
     let choices =
         installed.flat_map(|(b, app)| browser_choices(b, &app.to_string_lossy(), app_data));
     choices.collect()
+}
+
+/// The choices of `browsers` installed some other `way` than as a package,
+/// such as "snap". Their ids start with it: one browser installed two ways
+/// then has rows that are told apart, and a packaged one keeps the ids that
+/// saved orders already hold.
+#[cfg(target_os = "linux")]
+pub fn choices_installed_as(
+    way: &str,
+    browsers: &[Browser],
+    applications: &Path,
+    app_data: &Path,
+) -> Vec<Choice> {
+    let mut found = choices(browsers, applications, app_data);
+    for choice in &mut found {
+        choice.id = format!("{way} {}", choice.id);
+    }
+    found
 }
 
 fn browser_choices(browser: &Browser, app: &str, app_data: &Path) -> Vec<Choice> {
