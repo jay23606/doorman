@@ -10,13 +10,18 @@ on:
 permissions:
   contents: read
 
+# Git Bash on Windows, which runs scripts/mutants.sh as the others do.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   mutants:
     strategy:
-      # One platform's gaps say nothing about the other's.
+      # One platform's gaps say nothing about the others'.
       fail-fast: false
       matrix:
-        os: [macos-26, ubuntu-latest]
+        os: [macos-26, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     env:
       CARGO_MUTANTS_JOBS: 2

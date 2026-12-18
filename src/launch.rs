@@ -5,6 +5,8 @@ use std::{io, process::Command, thread};
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "windows")]
+mod windows;
 
 /// Only web links and local files get through, since the URL ends up as a
 /// program argument.
@@ -23,6 +25,8 @@ pub fn open(target: &Target, url: &str) -> io::Result<()> {
     let mut command = command(target, url);
     #[cfg(target_os = "linux")]
     linux::detach(&mut command);
+    #[cfg(target_os = "windows")]
+    windows::detach(&mut command);
     let mut child = command.spawn()?;
     // Reap it so finished launches don't linger as zombie processes.
     thread::spawn(move || child.wait());
@@ -47,8 +51,14 @@ fn command(target: &Target, url: &str) -> Command {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A program every system has, which exits at once whatever it is given.
+    #[cfg(unix)]
+    pub(crate) const PROGRAM_THAT_EXITS: &str = "/usr/bin/true";
+    #[cfg(windows)]
+    pub(crate) const PROGRAM_THAT_EXITS: &str = "whoami.exe";
 
     #[test]
     fn lets_only_web_links_and_files_through() {
@@ -66,7 +76,7 @@ mod tests {
 
     #[test]
     fn reports_a_program_it_cannot_start() {
-        assert!(open(&run("/usr/bin/true"), "https://x.y").is_ok());
+        assert!(open(&run(PROGRAM_THAT_EXITS), "https://x.y").is_ok());
         assert!(open(&run("/nonexistent/browser"), "https://x.y").is_err());
     }
 

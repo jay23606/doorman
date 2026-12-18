@@ -10,9 +10,11 @@ use std::{env, fs};
 fn saves_the_order_in_the_config_folder() {
     let home = env::temp_dir().join(format!("doorman-home-{}", std::process::id()));
     // SAFETY: the only test in this binary, so no other thread reads these.
+    // macOS and Linux go by the home folder, Windows by APPDATA.
     unsafe {
         env::set_var("HOME", &home);
         env::remove_var("XDG_CONFIG_HOME");
+        env::set_var("APPDATA", &home);
     }
     let (program, args) = ("browser".into(), vec![]);
     let choice = Choice {
@@ -25,6 +27,8 @@ fn saves_the_order_in_the_config_folder() {
     };
     let file = home.join(if cfg!(target_os = "macos") {
         "Library/Application Support/Doorman/order.txt"
+    } else if cfg!(target_os = "windows") {
+        r"Doorman\order.txt"
     } else {
         ".config/doorman/order.txt"
     });

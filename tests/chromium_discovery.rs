@@ -8,7 +8,10 @@ use doorman::{
     chromium,
 };
 use scratch::Scratch;
-use std::{fs, path::PathBuf};
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 #[cfg(target_os = "macos")]
 const CHROME: [&str; 2] = [
@@ -17,10 +20,20 @@ const CHROME: [&str; 2] = [
 ];
 #[cfg(target_os = "linux")]
 const CHROME: [&str; 2] = ["bin/google-chrome-stable", "config/google-chrome"];
+#[cfg(target_os = "windows")]
+const CHROME: [&str; 2] = [
+    r"Program Files\Google\Chrome\Application\chrome.exe",
+    r"Local\Google\Chrome\User Data",
+];
 
 impl Scratch {
     fn install_chrome(&self) -> PathBuf {
-        let app = self.0.join(CHROME[0]);
+        self.install(CHROME[0])
+    }
+
+    /// An empty file at `program`, standing for a browser.
+    fn install(&self, program: &str) -> PathBuf {
+        let app = self.0.join(program);
         fs::create_dir_all(app.parent().unwrap()).unwrap();
         fs::write(&app, b"").unwrap();
         app
@@ -51,8 +64,13 @@ impl Scratch {
         self.0.join(CHROME[1])
     }
 
+    /// The folder of programs and the app data folder Chrome is under.
+    fn roots(&self) -> [PathBuf; 2] {
+        CHROME.map(|path| self.0.join(Path::new(path).iter().next().unwrap()))
+    }
+
     fn choices(&self) -> Vec<Choice> {
-        let [app, data] = CHROME.map(|path| self.0.join(path.split('/').next().unwrap()));
+        let [app, data] = self.roots();
         chromium::choices(chromium::BROWSERS, &app, &data)
     }
 }
@@ -150,4 +168,22 @@ fn shows_a_built_in_avatar_once_chrome_has_downloaded_it() {
     let dragon = Picture::Photo(dragon.to_string_lossy().into());
     let initial = || Some(Picture::Initial(None));
     assert_eq!(pictures, [Some(dragon), initial(), initial(), initial()]);
+}
+
+#[cfg(target_os = "windows")]
+#[test]
+fn takes_each_browser_from_the_first_folder_that_has_it() {
+    let scratch = Scratch::new("first-folder");
+    let app = scratch.install_chrome();
+    let [programs, data] = scratch.roots();
+    let programs_32 = scratch.0.join("Program Files (x86)");
+    scratch.install(r"Program Files (x86)\Google\Chrome\Application\chrome.exe");
+    let folders = [scratch.0.join("Elsewhere"), programs, programs_32];
+    let choices = chromium::choices_in_first_of(chromium::BROWSERS, &folders, &data);
+    let apps: Vec<_> = choices
+        .iter()
+        .map(|choice| Path::new(&choice.app))
+        .collect();
+    // The default profile, a private window and guest mode, once.
+    assert_eq!(apps, [app.as_path(); 3]);
 }
