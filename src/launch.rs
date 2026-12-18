@@ -5,6 +5,8 @@ use std::{io, process::Command, thread};
 
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "windows")]
+mod windows;
 
 /// Only web links and local files get through, since the URL ends up as a
 /// program argument.
@@ -23,6 +25,8 @@ pub fn open(target: &Target, url: &str) -> io::Result<()> {
     let mut command = command(target, url);
     #[cfg(target_os = "linux")]
     linux::detach(&mut command);
+    #[cfg(target_os = "windows")]
+    windows::detach(&mut command);
     let mut child = command.spawn()?;
     // Reap it so finished launches don't linger as zombie processes.
     thread::spawn(move || child.wait());
