@@ -6,8 +6,8 @@ the issues.
 
 ## Build
 
-Build and install from source as the README says, on
-[macOS](README.md#install-on-macos) or [Linux](README.md#install-on-linux).
+Build and install from source as the install pages say, on
+[macOS](docs/install-macos.md) or [Linux](docs/install-linux.md).
 Windows builds and runs the tests, but has no picker yet.
 
 ## Before a pull request
