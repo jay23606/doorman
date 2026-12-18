@@ -211,10 +211,12 @@ Safari, and whether a window comes forward, have to be checked by hand, with
 your terminal's secure keyboard entry on.
 
 To release, rename Unreleased in [CHANGELOG.md](CHANGELOG.md) to the new
-version and date, set that version in `Cargo.toml` and
-`macos/Info.plist`, and push a `v` tag such
-as `v0.2.0`. The release takes its notes from that section, and carries the
-macOS app and a Linux build.
+version and date, and set that version in `Cargo.toml` and
+`macos/Info.plist`. `Cargo.lock` records the version too: run
+`cargo update --workspace`, which changes that line alone, and commit it
+with the rest, or the release stops at its lock file check. Then push a `v`
+tag such as `v0.2.0`. The release takes its notes from that section, and
+carries the macOS app and a Linux build.
 
 On Linux the window tests need a display: `scripts/headless.sh cargo test`
 gives them a hidden one, using weston. CI requires every measured line to
