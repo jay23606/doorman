@@ -55,3 +55,12 @@ pub fn wait_for_layout(widget: &impl IsA<gtk::Widget>) {
         }
     }
 }
+
+/// The text of every label inside `widget`, top to bottom.
+pub fn texts(widget: &gtk::Widget) -> Vec<String> {
+    if let Some(label) = widget.downcast_ref::<gtk::Label>() {
+        return vec![label.text().into()];
+    }
+    let children = std::iter::successors(widget.first_child(), |w| w.next_sibling());
+    children.flat_map(|child| texts(&child)).collect()
+}
