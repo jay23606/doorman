@@ -1,6 +1,8 @@
 //! What the picker offers: a browser, maybe in a profile, and how to open a
 //! link with it.
 
+use crate::any_case::folded;
+
 /// One row in the picker, such as Chrome in the "Work" profile.
 pub struct Choice {
     pub browser: String,
@@ -57,10 +59,11 @@ impl Choice {
         self.profile.as_ref().map_or("", |_| &self.browser)
     }
 
-    /// Whether every word typed appears in the browser or profile name.
+    /// Whether every word typed appears in the browser or profile name, in
+    /// any case.
     pub fn matches(&self, query: &str) -> bool {
-        let haystack = format!("{} {}", self.browser, self.title()).to_lowercase();
-        let query = query.to_lowercase();
+        let haystack = folded(&format!("{} {}", self.browser, self.title()));
+        let query = folded(query);
         query.split_whitespace().all(|word| haystack.contains(word))
     }
 }

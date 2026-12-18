@@ -1,7 +1,7 @@
 //! The row a rule names: a browser and maybe a profile, as the panel shows
 //! them.
 
-use crate::choice::Choice;
+use crate::{any_case::folded, choice::Choice};
 use std::fmt;
 
 /// The names of a row, as a rule gives them or as a row has them.
@@ -23,11 +23,10 @@ impl RowName {
         }
     }
 
-    /// In any case: people write JOARIUM as joarium.
+    /// In any case.
     fn names(&self, choice: &Choice) -> bool {
-        let lower = |name: &String| name.to_lowercase();
-        lower(&choice.browser) == lower(&self.browser)
-            && choice.profile.as_ref().map(lower) == self.profile.as_ref().map(lower)
+        folded(&choice.browser) == folded(&self.browser)
+            && choice.profile.as_deref().map(folded) == self.profile.as_deref().map(folded)
     }
 
     /// Why the panel asks, and the rows there are to name instead.

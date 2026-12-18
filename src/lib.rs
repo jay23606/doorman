@@ -1,6 +1,7 @@
 //! Finds the browsers and profiles on this computer and opens links with
 //! them. The picker window is in the binary, under src/macos.
 
+mod any_case;
 pub mod choice;
 pub mod chromium;
 mod chromium_avatar;
