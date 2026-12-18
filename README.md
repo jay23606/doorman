@@ -190,7 +190,7 @@ work but are untested.
 ## Development
 
 ```sh
-cargo test                       # unit, integration and latency tests
+cargo test                       # unit, property, integration and latency
 scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
 scripts/mutants.sh               # fails on unchecked code; cargo-mutants
 cargo deny check                 # advisories, licenses, sources; cargo-deny
@@ -218,6 +218,14 @@ version and date, and set that version in `Cargo.toml` and
 with the rest, or the release stops at its lock file check. Then push a `v`
 tag such as `v0.2.0`. The release takes its notes from that section, and
 carries the macOS app and a Linux build.
+
+The tests in `properties` modules state what holds for any input, such as
+"a saved order comes back however the rows are found", and proptest tries
+each on 256 inputs it makes up, then shrinks a failure to the smallest
+input that still fails. `PROPTEST_CASES=10000 cargo test` tries more.
+Failing cases are kept in `proptest-regressions/` and tried first from
+then on: commit them. When one fails, fix the code, or, if such input
+never reaches it, leave it out of the generator and say why there.
 
 On Linux the window tests need a display: `scripts/headless.sh cargo test`
 gives them a hidden one, using weston. CI requires every measured line to
