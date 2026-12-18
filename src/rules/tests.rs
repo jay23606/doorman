@@ -198,13 +198,19 @@ fn asks_without_a_rules_file_or_with_a_bad_one() {
     assert!(!opens("bad", r#"[{"browser":"Brave"},{}]"#, &rows));
     let missing = Path::new("/nonexistent/rules.json");
     assert!(read(missing).is_empty());
-    // A directory is there but cannot be read as a file.
-    assert!(read(&std::env::temp_dir()).is_empty());
+    assert!(read(&a_folder()).is_empty());
 }
 
 #[test]
 fn says_nothing_of_a_missing_rules_file_but_why_it_cannot_read_one() {
     // Most people write no rules, and a warning on every link would be noise.
     assert_eq!(rules_in(Path::new("/nonexistent/rules.json")), Ok(vec![]));
-    assert!(rules_in(&std::env::temp_dir()).is_err());
+    assert!(rules_in(&a_folder()).is_err());
+}
+
+/// A folder that is there, which cannot be read as a file. Not temp_dir(),
+/// which on Windows ends in a separator: Windows takes a path ending so as
+/// one that is not found.
+fn a_folder() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
