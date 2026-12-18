@@ -77,3 +77,42 @@ impl Rows {
         self.list.select_row(row.as_ref());
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::linux::testing::{choice, texts};
+
+    /// Rows showing `count` choices, P1 to P<count>.
+    fn rows_of(count: usize) -> Rows {
+        let choices: Vec<_> = (1..=count)
+            .map(|n| choice(&format!("P{n}"), None))
+            .collect();
+        let rows = Rows::new();
+        rows.show_matching(&choices, "");
+        rows
+    }
+
+    #[gtk::test]
+    fn numbers_the_first_nine_rows_for_ctrl_and_no_more() {
+        let rows = rows_of(10);
+        let shortcut = |position| {
+            let row = rows.widget().row_at_index(position).unwrap();
+            let texts = texts(row.upcast_ref());
+            texts.into_iter().find(|text| text.starts_with("Ctrl+"))
+        };
+        let shown: Vec<_> = (0..10).map(shortcut).collect();
+        let mut expected: Vec<_> = (1..=9).map(|n| Some(format!("Ctrl+{n}"))).collect();
+        expected.push(None);
+        assert_eq!(shown, expected);
+    }
+
+    #[gtk::test]
+    fn highlights_the_row_of_a_choice_or_else_the_first() {
+        let rows = rows_of(3);
+        rows.highlight_choice(2);
+        assert_eq!(rows.highlighted_choice(), Some(2));
+        rows.highlight_choice(7);
+        assert_eq!(rows.highlighted_choice(), Some(0));
+    }
+}
