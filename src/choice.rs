@@ -1,6 +1,8 @@
 //! What the picker offers: a browser, maybe in a profile, and how to open a
 //! link with it.
 
+use crate::any_case::folded;
+
 /// One row in the picker, such as Chrome in the "Work" profile.
 pub struct Choice {
     pub browser: String,
@@ -57,10 +59,11 @@ impl Choice {
         self.profile.as_ref().map_or("", |_| &self.browser)
     }
 
-    /// Whether every word typed appears in the browser or profile name.
+    /// Whether every word typed appears in the browser or profile name, in
+    /// any case.
     pub fn matches(&self, query: &str) -> bool {
-        let haystack = format!("{} {}", self.browser, self.title()).to_lowercase();
-        let query = query.to_lowercase();
+        let haystack = folded(&format!("{} {}", self.browser, self.title()));
+        let query = folded(query);
         query.split_whitespace().all(|word| haystack.contains(word))
     }
 }
@@ -98,5 +101,34 @@ mod tests {
         assert!(work.matches(""));
         assert!(work.matches("work CHR"));
         assert!(!work.matches("safari"));
+    }
+
+    /// What holds for any row and anything typed in the search field.
+    mod properties {
+        use super::*;
+        use crate::any_case::tests::names;
+        use proptest::prelude::*;
+
+        proptest! {
+            #[test]
+            fn finds_a_row_by_its_title_typed_in_any_case(title in names()) {
+                let row = chrome(Some(&title));
+                prop_assert!(row.matches(&title.to_uppercase()), "in capitals");
+                prop_assert!(row.matches(&title.to_lowercase()), "in small letters");
+            }
+
+            /// Three letters, so that titles and words often share some.
+            #[test]
+            fn typing_more_never_shows_more_rows(
+                title in "[a-c ]{0,8}",
+                typed in "[a-c ]{0,4}",
+                gap in prop::sample::select(vec!["", " "]),
+                more in "[a-c]{1,2}",
+            ) {
+                let row = chrome(Some(&title));
+                let longer = format!("{typed}{gap}{more}");
+                prop_assert!(!row.matches(&longer) || row.matches(&typed), "{longer:?}");
+            }
+        }
     }
 }

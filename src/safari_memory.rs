@@ -43,4 +43,32 @@ mod tests {
         assert_eq!(latest(None, &file), None);
         fs::remove_dir_all(dir).unwrap();
     }
+
+    /// What holds for any menu Safari shows.
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        /// A file in a folder of its own for each case.
+        fn memory() -> std::path::PathBuf {
+            static CASES: AtomicUsize = AtomicUsize::new(0);
+            let case = CASES.fetch_add(1, Ordering::Relaxed);
+            let dir = format!("doorman-memory-{}-{case}", std::process::id());
+            std::env::temp_dir().join(dir).join("safari-profiles.json")
+        }
+
+        proptest! {
+            /// A round trip: what is saved comes back, whatever it holds.
+            #[test]
+            fn remembers_any_menu_whatever_its_items_hold(
+                items in prop::collection::vec("(?s).{0,8}", 0..5)
+            ) {
+                let file = memory();
+                prop_assert_eq!(latest(Some(items.clone()), &file), Some(items.clone()));
+                prop_assert_eq!(latest(None, &file), Some(items));
+                fs::remove_dir_all(file.parent().unwrap()).unwrap();
+            }
+        }
+    }
 }

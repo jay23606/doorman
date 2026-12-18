@@ -6,6 +6,7 @@ mod parse;
 mod row;
 
 use crate::{
+    any_case::folded,
     choice::Choice,
     launch,
     local_time::{self, Moment},
@@ -94,16 +95,18 @@ impl Rule {
 
 /// Whether `url` has `text` anywhere in it, whatever the case of either.
 fn contains_ignoring_case(url: &str, text: &str) -> bool {
-    url.to_lowercase().contains(&text.to_lowercase())
+    folded(url).contains(&folded(text))
 }
 
 impl Sender {
     /// Whether `app` is one of this app's names, ignoring case.
     fn is_called(&self, app: &str) -> bool {
-        let wanted = app.to_lowercase();
-        self.names.iter().any(|name| name.to_lowercase() == wanted)
+        let wanted = folded(app);
+        self.names.iter().any(|name| folded(name) == wanted)
     }
 }
 
+#[cfg(test)]
+mod properties;
 #[cfg(test)]
 mod tests;

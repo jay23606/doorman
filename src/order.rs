@@ -27,6 +27,9 @@ pub fn move_choice(choices: &mut [Choice], from: usize, to: usize) {
 }
 
 /// Save the order of `choices` in `file`, whole or not at all.
+// shortcut: an id holding a line break, or ending in a carriage return, would
+// not come back. Ids are made of browser names, profile folder names and
+// Safari's menu titles, which hold neither; escape them if one ever does.
 pub fn save(choices: &[Choice], file: &Path) -> io::Result<()> {
     let lines: String = choices.iter().map(|c| c.id.clone() + "\n").collect();
     file.parent().map_or(Ok(()), fs::create_dir_all)?;
@@ -93,5 +96,85 @@ mod tests {
         arrange(&mut twins, &file);
         assert_eq!(twins[0].id, "Chrome profile Profile 2");
         fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// What holds for any rows, any move and any saved order.
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        /// A number of rows and two places among them.
+        fn moves() -> impl Strategy<Value = (usize, usize, usize)> {
+            (1..8usize).prop_flat_map(|len| (Just(len), 0..len, 0..len))
+        }
+
+        /// Titles, all different, in the order saved and the order found,
+        /// both shuffled by proptest. A BTreeSet, as a HashSet's order
+        /// comes from its hasher's random keys: a seed would not replay
+        /// the same case, and shrinking would chase a moving one.
+        fn saved_and_found(
+            title: &'static str,
+        ) -> impl Strategy<Value = (Vec<String>, Vec<String>)> {
+            prop::collection::btree_set(title, 0..6).prop_flat_map(|titles| {
+                let titles: Vec<_> = titles.into_iter().collect();
+                (
+                    Just(titles.clone()).prop_shuffle(),
+                    Just(titles).prop_shuffle(),
+                )
+            })
+        }
+
+        fn rows(titles: &[String]) -> Vec<Choice> {
+            choices(&titles.iter().map(String::as_str).collect::<Vec<_>>())
+        }
+
+        /// The titles of the rows `found`, arranged by a file that saved
+        /// the rows `saved`. A folder of its own for each case.
+        fn arranged(saved: &[String], found: &[String]) -> Vec<String> {
+            static CASES: AtomicUsize = AtomicUsize::new(0);
+            let case = CASES.fetch_add(1, Ordering::Relaxed);
+            let dir = format!("doorman-order-{}-{case}", std::process::id());
+            let dir = std::env::temp_dir().join(dir);
+            save(&rows(saved), &dir.join("order.txt")).unwrap();
+            let mut found = rows(found);
+            arrange(&mut found, &dir.join("order.txt"));
+            fs::remove_dir_all(dir).unwrap();
+            found.iter().map(|row| row.title().to_string()).collect()
+        }
+
+        proptest! {
+            /// The model: a Vec, whose remove and insert are surely right.
+            #[test]
+            fn moving_a_row_is_taking_it_out_and_putting_it_back((len, from, to) in moves()) {
+                let mut model: Vec<String> = ('A'..).take(len).map(String::from).collect();
+                let mut rows = rows(&model);
+                move_choice(&mut rows, from, to);
+                let moved = model.remove(from);
+                model.insert(to, moved);
+                prop_assert_eq!(titles(&rows), model.concat());
+            }
+
+            /// Any title but one with a line break: see `save`.
+            #[test]
+            fn a_saved_order_comes_back_however_the_rows_are_found(
+                (saved, found) in saved_and_found("[^\\r\\n]{0,8}")
+            ) {
+                prop_assert_eq!(arranged(&saved, &found), saved);
+            }
+
+            #[test]
+            fn rows_the_file_lacks_come_last_in_the_order_found(
+                (saved, mut found) in saved_and_found("[a-f]{1,2}"),
+                gone in 0..3usize,
+                new in prop::collection::vec("[x-z]{3}", 0..4),
+            ) {
+                found.truncate(found.len().saturating_sub(gone));
+                let kept = saved.iter().filter(|title| found.contains(title));
+                let expected: Vec<_> = kept.chain(&new).cloned().collect();
+                let mixed: Vec<_> = new.iter().chain(&found).cloned().collect();
+                prop_assert_eq!(arranged(&saved, &mixed), expected);
+            }
+        }
     }
 }
