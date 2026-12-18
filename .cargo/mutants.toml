@@ -13,6 +13,7 @@ additional_cargo_test_args = [
     "--bins",
     "--test", "binary",
     "--test", "chromium_discovery",
+    "--test", "discovery_in_an_empty_home",
     "--test", "row_ids",
     "--test", "save_order",
     "--test", "snap_and_flatpak",

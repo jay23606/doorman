@@ -7,6 +7,7 @@ cd "$(dirname "$0")/.."
 report=target/coverage.lcov
 set -- --lcov --output-path "$report" \
     --lib --bins --test chromium_discovery --test discovery_on_this_machine \
+    --test discovery_in_an_empty_home \
     --test binary --test save_order --test xdg_folders \
     --test snap_and_flatpak --test row_ids
 if [ "$(uname)" = Darwin ]; then
