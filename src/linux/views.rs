@@ -29,7 +29,7 @@ fn unseen_parent() -> gtk::Window {
 pub fn content(search: &gtk::Entry, url: &str, rows: &gtk::ListBox) -> gtk::Box {
     let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
     content.add_css_class("picker");
-    content.set_size_request(WIDTH, -1);
+    content.set_width_request(WIDTH);
     content.append(search);
     content.append(&link_label(url));
     content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
