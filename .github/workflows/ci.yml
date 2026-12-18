@@ -22,6 +22,9 @@ jobs:
       - uses: taiki-e/install-action@cargo-llvm-cov
       - run: scripts/release-notes.sh 0.1.0
       - run: cargo fmt --check
+      # Fails when Cargo.toml has moved on without Cargo.lock. Cargo would
+      # otherwise pick versions afresh, and test ones the lock file lacks.
+      - run: cargo fetch --locked
       - run: cargo clippy --all-targets -- -D warnings
       # Runs the tests, and fails when a line goes untested.
       - run: scripts/coverage.sh

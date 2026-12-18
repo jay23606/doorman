@@ -16,6 +16,8 @@ jobs:
       - run: scripts/release-notes.sh "${GITHUB_REF_NAME#v}" > notes.md
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      # What ships is built from the versions CI tested, or not at all.
+      - run: cargo fetch --locked
       # No signing certificate on the runner, so the app is signed ad hoc.
       - run: scripts/bundle-macos.sh
       - run: ditto -c -k --keepParent target/Doorman.app Doorman.zip
@@ -33,6 +35,7 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+      - run: cargo fetch --locked
       - run: cargo build --release
       # Laid out like the repository, which is what the install script expects.
       - run: |
