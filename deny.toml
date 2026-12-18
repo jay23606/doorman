@@ -1,0 +1,35 @@
+# What Doorman accepts from the crates it depends on. `cargo deny check`
+# holds Cargo.lock to it.
+
+[advisories]
+# Looked up in the RustSec database. A known vulnerability always fails.
+# A yanked release would only warn: its author withdrew it, most often for
+# a bad bug, and cargo goes on using one the lock file already names.
+yanked = "deny"
+
+[licenses]
+# Most of these crates end up inside the app people download, so each has
+# to come under a license that lets it be shipped that way and asks at most
+# for its notice to be kept. A license missing here fails, which is the
+# moment to read it.
+allow = [
+    "0BSD", # Doorman's own
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[bans]
+# Two versions of one crate cost build time and size, not correctness: they
+# are listed, not refused.
+multiple-versions = "warn"
+# `*` as a version takes any release, breaking ones too.
+wildcards = "deny"
+
+[sources]
+# Only crates.io. Advisories are written about releases published there; a
+# crate taken from a git repository is whatever its branch holds that day.
+unknown-registry = "deny"
+unknown-git = "deny"
