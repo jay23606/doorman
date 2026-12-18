@@ -95,7 +95,9 @@ mod tests {
     use crate::linux::testing::wait_for_layout;
     use std::{cell::Cell, rc::Rc};
 
-    /// Two rows on screen, laid out, each a title then a handle.
+    /// Two rows on screen, laid out, each a title then a handle. They are set
+    /// in from the list's left, so a place in a row is not the same place in
+    /// the list.
     fn shown_list() -> (gtk::Window, gtk::ListBox) {
         let list = gtk::ListBox::new();
         for title in ["Home", "Work"] {
@@ -105,6 +107,7 @@ mod tests {
             handle.add_css_class("handle");
             row.append(&handle);
             list.append(&row);
+            list.last_child().unwrap().set_margin_start(7);
         }
         let window = gtk::Window::builder().child(&list).build();
         window.present();
@@ -139,6 +142,19 @@ mod tests {
         assert!(prepare(x, -50.0).is_none());
         assert_eq!(grabbed(&list, x, y), Some(1));
         assert_eq!(grabbed(&list, 1.0, y), None);
+        window.destroy();
+    }
+
+    #[gtk::test]
+    fn carries_a_picture_of_the_row_held_where_it_was_grabbed() {
+        let (window, list) = shown_list();
+        let row = list.row_at_index(1).unwrap();
+        let bounds = row.compute_bounds(&list).unwrap();
+        // 5 pixels into the row from its left, 3 from its top.
+        let (x, y) = (f64::from(bounds.x()) + 5.0, f64::from(bounds.y()) + 3.0);
+        let (picture, held) = row_picture(&list, x, y).unwrap();
+        assert_eq!(picture.widget(), Some(row.upcast()));
+        assert_eq!(held, (5, 3));
         window.destroy();
     }
 
