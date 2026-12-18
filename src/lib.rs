@@ -49,8 +49,10 @@ mod tests {
     const BESIDE: &str = "Library/Application Support/Doorman/rules.json";
     #[cfg(target_os = "linux")]
     const BESIDE: &str = "doorman/rules.json";
+    // APPDATA can be redirected anywhere; tests/windows_folders.rs checks
+    // that the rules follow it.
     #[cfg(target_os = "windows")]
-    const BESIDE: &str = r"AppData\Roaming\Doorman\rules.json";
+    const BESIDE: &str = r"Doorman\rules.json";
 
     #[test]
     fn keeps_the_rules_beside_the_other_app_data() {
