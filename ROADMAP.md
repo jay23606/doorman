@@ -20,6 +20,10 @@ Left to do:
 
 - Try GNOME, KDE, Sway and Hyprland: where the picker appears, whether it
   floats, and whether it gets the keyboard when another app opens a link.
+- Try the Snap and Flatpak browsers. Doorman finds them by documented and
+  reported paths, and none has been run.
+- List a Flatpak installed both system-wide and for your user once, not
+  twice.
 
 ## Stale Safari profiles
 
