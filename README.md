@@ -1,5 +1,10 @@
 # Doorman
 
+[![CI](https://github.com/joaquinromera/doorman/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/joaquinromera/doorman/actions/workflows/ci.yml?query=branch%3Amain)
+[![Audit](https://github.com/joaquinromera/doorman/actions/workflows/audit.yml/badge.svg?branch=main)](https://github.com/joaquinromera/doorman/actions/workflows/audit.yml?query=branch%3Amain)
+[![Release](https://img.shields.io/github/v/release/joaquinromera/doorman)](https://github.com/joaquinromera/doorman/releases/latest)
+[![License](https://img.shields.io/github/license/joaquinromera/doorman)](LICENSE)
+
 Set it as your default browser and every link you click asks where to open:
 which browser, and which profile, Safari profiles included.
 
