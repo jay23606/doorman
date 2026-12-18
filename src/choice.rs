@@ -99,4 +99,25 @@ mod tests {
         assert!(work.matches("work CHR"));
         assert!(!work.matches("safari"));
     }
+
+    /// What holds for any row and anything typed in the search field.
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+
+        proptest! {
+            /// Three letters, so that titles and words often share some.
+            #[test]
+            fn typing_more_never_shows_more_rows(
+                title in "[a-c ]{0,8}",
+                typed in "[a-c ]{0,4}",
+                gap in prop::sample::select(vec!["", " "]),
+                more in "[a-c]{1,2}",
+            ) {
+                let row = chrome(Some(&title));
+                let longer = format!("{typed}{gap}{more}");
+                prop_assert!(!row.matches(&longer) || row.matches(&typed), "{longer:?}");
+            }
+        }
+    }
 }
