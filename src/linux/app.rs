@@ -181,7 +181,22 @@ mod tests {
 
     #[gtk::test]
     fn loads_the_style_for_the_display() {
+        // Without the style both letters take the theme's one text color,
+        // light or dark, so they cannot be black and white at once.
+        let letter = |class| {
+            let letter = gtk::Label::new(Some("W"));
+            letter.add_css_class(class);
+            letter
+        };
+        let (on_light, on_dark) = (letter("on-light"), letter("on-dark"));
+        let both = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+        both.append(&on_light);
+        both.append(&on_dark);
+        let window = gtk::Window::builder().child(&both).build();
         load_style();
+        let colors = (on_light.color(), on_dark.color());
+        assert_eq!(colors, (gdk::RGBA::BLACK, gdk::RGBA::WHITE));
+        window.destroy();
     }
 
     #[test]
