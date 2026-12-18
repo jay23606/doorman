@@ -54,4 +54,34 @@ mod tests {
         assert_eq!(text_color_on(0xFF00_FFFF), BLACK, "cyan");
         assert_eq!(text_color_on(0xFFFF_00FF), WHITE, "magenta");
     }
+
+    /// What holds for any color, whatever the threshold.
+    mod properties {
+        use super::*;
+        use proptest::prelude::*;
+
+        /// A color, and the same color with one channel raised.
+        fn color_and_lighter() -> impl Strategy<Value = (u32, u32)> {
+            (any::<u32>(), 0..3u32, 1..=255u32).prop_map(|(argb, channel, more)| {
+                let shift = channel * 8;
+                let raised = (((argb >> shift) & 0xFF) + more).min(0xFF);
+                (argb, argb & !(0xFF << shift) | raised << shift)
+            })
+        }
+
+        proptest! {
+            #[test]
+            fn writes_black_or_white_whatever_the_alpha(argb in any::<u32>()) {
+                let text = text_color_on(argb);
+                prop_assert!(text == BLACK || text == WHITE);
+                prop_assert_eq!(text, text_color_on(argb | 0xFF00_0000));
+            }
+
+            /// Monotonic: lighter in, never lighter out.
+            #[test]
+            fn never_turns_white_on_a_lighter_circle((argb, lighter) in color_and_lighter()) {
+                prop_assert!(text_color_on(argb) == WHITE || text_color_on(lighter) == BLACK);
+            }
+        }
+    }
 }
