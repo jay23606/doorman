@@ -192,6 +192,7 @@ work but are untested.
 ```sh
 cargo test                       # unit, integration and latency tests
 scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
+scripts/mutants.sh               # fails on code run but not checked; cargo-mutants
 cargo deny check                 # advisories, licenses, sources; cargo-deny
 # the rest is macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
@@ -232,6 +233,21 @@ usually clears it; if there is none, or the advisory does not reach
 Doorman, add it to `ignore` in `deny.toml` with the reason. CI also stops
 when `Cargo.toml` has moved on without `Cargo.lock`: build once and commit
 the lock file.
+
+`scripts/mutants.sh` changes the code in one small way at a time, such as
+`<` into `<=` or a function returning an empty list, and runs the tests.
+Coverage says a line ran; this says whether any test would notice it
+going wrong. A change no test notices is a missed mutant, listed in
+`mutants.out/missed.txt`. CI tries the mutants in the lines a pull
+request changes, on macOS and Linux; `scripts/mutants.sh -j 4` tries them
+all, in about five minutes. A pull request that only weakens a test
+changes no line with mutants in it, so only the full run catches that.
+
+When a mutant is missed, write the test that would have failed. If the
+mutant behaves exactly like the original, so that no test could tell
+them apart, add it to `exclude_re` in `.cargo/mutants.toml` with the
+reason. The script leaves out the files the platform does not build,
+and on macOS the panel and Safari's menu, as coverage does.
 
 ## Privacy
 
