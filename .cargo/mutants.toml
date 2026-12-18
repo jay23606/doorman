@@ -21,6 +21,7 @@ additional_cargo_test_args = [
     "--test", "row_ids",
     "--test", "save_order",
     "--test", "snap_and_flatpak",
+    "--test", "windows_folders",
     "--test", "xdg_folders",
 ]
 

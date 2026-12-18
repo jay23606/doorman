@@ -12,17 +12,27 @@
 # what holds everywhere is in .cargo/mutants.toml.
 set -eu
 cd "$(dirname "$0")/.."
-if [ "$(uname)" = Darwin ]; then
+case "$(uname)" in
+Darwin)
     # shortcut: the AppKit panel and Safari's menu have no tests to catch
     # anything, as in scripts/coverage.sh; drop from here as tests cover them.
     cargo mutants \
-        -e 'src/linux/**' -e 'src/**/linux.rs' \
+        -e 'src/linux/**' -e 'src/**/linux.rs' -e 'src/**/windows.rs' \
         -e 'src/macos/**' -e src/main.rs -e src/safari_menu.rs \
         -e src/timing.rs "$@"
-else
+    ;;
+Linux)
     # Safari and timing are macOS-only modules. main.rs holds the macOS
     # main, and the Linux one's only mutant does not build.
     scripts/headless.sh cargo mutants \
+        -e 'src/macos/**' -e 'src/**/macos.rs' -e 'src/**/windows.rs' \
+        -e 'src/safari*.rs' -e src/main.rs -e src/timing.rs "$@"
+    ;;
+*)
+    # Windows, under Git Bash. main.rs holds the other systems' mains too.
+    cargo mutants \
         -e 'src/macos/**' -e 'src/**/macos.rs' -e 'src/safari*.rs' \
+        -e 'src/linux/**' -e 'src/**/linux.rs' -e 'src/**/unix.rs' \
         -e src/main.rs -e src/timing.rs "$@"
-fi
+    ;;
+esac
