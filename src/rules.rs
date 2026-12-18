@@ -106,4 +106,6 @@ impl Sender {
 }
 
 #[cfg(test)]
+mod properties;
+#[cfg(test)]
 mod tests;
