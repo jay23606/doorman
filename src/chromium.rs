@@ -13,15 +13,20 @@ mod platform;
 #[cfg(target_os = "macos")]
 #[path = "chromium/macos.rs"]
 mod platform;
+#[cfg(target_os = "windows")]
+#[path = "chromium/windows.rs"]
+mod platform;
 
 pub use platform::BROWSERS;
+#[cfg(target_os = "windows")]
+pub use platform::choices_in_first_of;
 #[cfg(target_os = "linux")]
 pub use platform::{FLATPAKS, SNAPS, choices_installed_as};
 
 /// A browser, and where one way of installing it puts things.
 pub struct Browser {
     name: &'static str,
-    /// The .app bundle on macOS, the executable on Linux.
+    /// The .app bundle on macOS, the executable on Linux and Windows.
     app: &'static str,
     /// Folder holding `Local State`, under the folder for app data.
     data_dir: &'static str,

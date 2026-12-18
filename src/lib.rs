@@ -16,6 +16,9 @@ mod platform;
 #[cfg(target_os = "macos")]
 #[path = "platform/macos.rs"]
 mod platform;
+#[cfg(target_os = "windows")]
+#[path = "platform/windows.rs"]
+mod platform;
 pub mod rules;
 #[cfg(target_os = "macos")]
 pub mod safari;
@@ -46,6 +49,8 @@ mod tests {
     const BESIDE: &str = "Library/Application Support/Doorman/rules.json";
     #[cfg(target_os = "linux")]
     const BESIDE: &str = "doorman/rules.json";
+    #[cfg(target_os = "windows")]
+    const BESIDE: &str = r"AppData\Roaming\Doorman\rules.json";
 
     #[test]
     fn keeps_the_rules_beside_the_other_app_data() {
