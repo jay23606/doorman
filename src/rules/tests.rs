@@ -114,7 +114,7 @@ fn needs_every_condition_given_to_hold() {
 #[test]
 fn names_a_row_as_the_panel_does_in_any_case() {
     let rows = [brave(Some("Work"), "a"), brave(None, "b")];
-    let title = |json: &str| rule(json).row.only_in(&rows).map(Choice::title);
+    let title = |json: &str| rule(json).row.only_in(&rows).ok().map(Choice::title);
     assert_eq!(
         title(r#"{"browser":"Brave","profile":"Work"}"#),
         Some("Work")
@@ -126,6 +126,25 @@ fn names_a_row_as_the_panel_does_in_any_case() {
     );
     assert_eq!(title(r#"{"browser":"Brave","profile":"Home"}"#), None);
     assert_eq!(title(r#"{"browser":"Chrome"}"#), None);
+}
+
+#[test]
+fn says_why_a_rule_finds_no_single_row_and_which_rows_there_are() {
+    let rows = [
+        brave(Some("Work"), "a"),
+        brave(Some("WORK"), "b"),
+        brave(None, "c"),
+    ];
+    let reason = |json: &str| rule(json).row.only_in(&rows).err().unwrap();
+    let named = "the rows are Brave Work, Brave WORK, Brave";
+    assert_eq!(
+        reason(r#"{"browser":"Brave","profile":"work"}"#),
+        format!("a rule needs one row named Brave work, there are 2; {named}")
+    );
+    assert_eq!(
+        reason(r#"{"browser":"Chrome"}"#),
+        format!("a rule needs one row named Chrome, there are 0; {named}")
+    );
 }
 
 #[test]
