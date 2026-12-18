@@ -72,6 +72,10 @@ Also planned:
   Developer account (99 USD a year). Then System Settings lists the app as
   a default browser, and permission prompts name a known developer.
 
+[Pull request 8](https://github.com/joaquinromera/doorman/pull/8) drops
+Automation of System Events, and adds a row that asks for Accessibility
+when it is missing. It has not driven a real Safari yet.
+
 ## Speed
 
 Click to panel takes about 290 ms on a quiet machine. About 180 ms of it
@@ -82,4 +86,6 @@ rows (~13 ms), fitting the panel's size (~13 ms) and putting it on screen
 (~24 ms).
 
 Staying resident, hidden between links, would drop it to roughly 20-40
-ms, at the cost of a process always running. Measuring that is pending.
+ms, at the cost of a process always running.
+[Pull request 4](https://github.com/joaquinromera/doorman/pull/4) adds an
+opt-in resident mode to measure that; it has not been run yet.
