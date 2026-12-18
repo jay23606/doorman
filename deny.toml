@@ -46,7 +46,10 @@ crate = "libsqlite3-sys:<0.39"
 deny = ["bundled", "bundled-windows"]
 
 [sources]
-# Only crates.io. Advisories are written about releases published there; a
-# crate taken from a git repository is whatever its branch holds that day.
+# No git repositories and no other registries. The lock file pins a git
+# dependency to a commit, but advisories are matched to crates.io releases
+# alone, so nothing here would ever speak of it. A crate kept at a local
+# path is not looked at: that is code in this repository, with no advisory
+# to be had either.
 unknown-registry = "deny"
 unknown-git = "deny"
