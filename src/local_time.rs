@@ -3,6 +3,9 @@
 #[cfg(unix)]
 #[path = "local_time/unix.rs"]
 mod system;
+#[cfg(windows)]
+#[path = "local_time/windows.rs"]
+mod system;
 
 /// A point in the week.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -27,8 +30,20 @@ mod tests {
     use super::*;
     use std::process::Command;
 
+    /// A command that prints the weekday, from Sunday as 0, the hour and the
+    /// minute.
+    #[cfg(unix)]
+    const DATE: &[&str] = &["/bin/date", "+%w %H %M"];
+    #[cfg(windows)]
+    const DATE: &[&str] = &[
+        "powershell",
+        "-NoProfile",
+        "-Command",
+        "$now = Get-Date; \"$([int]$now.DayOfWeek) $($now.ToString('HH mm'))\"",
+    ];
+
     fn date() -> Moment {
-        let output = Command::new("/bin/date").arg("+%w %H %M").output();
+        let output = Command::new(DATE[0]).args(&DATE[1..]).output();
         let text = String::from_utf8(output.unwrap().stdout).unwrap();
         let parts: Vec<u16> = text
             .split_whitespace()
