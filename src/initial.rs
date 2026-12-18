@@ -1,14 +1,23 @@
 //! The initial on a colored circle that stands for a profile without a
 //! picture, as Chrome draws it.
 
+use unicode_segmentation::UnicodeSegmentation;
+
 /// Chrome's grey for profiles that never picked a color.
 pub const NEUTRAL: u32 = 0xFF8E_8E93;
 
+/// The first character of `name` as a reader sees it, which can be several
+/// code points: a flag, a letter and its accent, emoji joined into one. In
+/// capitals, unless its capital takes two, as ß's does: the circle has
+/// room for one.
 pub fn first_letter(name: &str) -> String {
-    name.chars()
-        .next()
-        .map(|c| c.to_uppercase().collect())
-        .unwrap_or_default()
+    let first = name.graphemes(true).next().unwrap_or_default();
+    let capital = first.to_uppercase();
+    if capital.graphemes(true).count() == 1 {
+        capital
+    } else {
+        first.into()
+    }
 }
 
 /// Black on light circles, white on dark ones.
@@ -27,6 +36,18 @@ mod tests {
         assert_eq!(first_letter("work"), "W");
         assert_eq!(first_letter("ébano"), "É");
         assert_eq!(first_letter(""), "");
+    }
+
+    #[test]
+    fn takes_the_first_character_whole_as_a_reader_sees_it() {
+        assert_eq!(first_letter("🇦🇷 Casa"), "🇦🇷", "a flag is two characters");
+        assert_eq!(
+            first_letter("e\u{301}bano"),
+            "E\u{301}",
+            "an accent can follow"
+        );
+        assert_eq!(first_letter("👨‍💻 Dev"), "👨‍💻", "emoji can be joined");
+        assert_eq!(first_letter("ßeta"), "ß", "its capital is two letters");
     }
 
     const BLACK: u32 = 0xFF00_0000;
@@ -55,10 +76,22 @@ mod tests {
         assert_eq!(text_color_on(0xFFFF_00FF), WHITE, "magenta");
     }
 
-    /// What holds for any color, whatever the threshold.
+    /// What holds for any name, and any color whatever the threshold.
     mod properties {
         use super::*;
+        use crate::any_case::folded;
         use proptest::prelude::*;
+        use unicode_segmentation::UnicodeSegmentation;
+
+        /// Any text, or names built from what one character as a reader
+        /// sees it can be made of: halves of flags, emoji and the joiner
+        /// between them, skin tones, accents, letters whose capital is
+        /// two letters or two of them in one.
+        fn names() -> impl Strategy<Value = String> {
+            let pieces = "[\\p{Regional_Indicator}\\p{Extended_Pictographic}\\p{Emoji_Modifier}\
+                          \\p{Mn}\u{200D}eßǅ]{1,6}";
+            prop_oneof!["\\PC{1,8}", pieces]
+        }
 
         /// A color, and the same color with one channel raised.
         fn color_and_lighter() -> impl Strategy<Value = (u32, u32)> {
@@ -70,6 +103,16 @@ mod tests {
         }
 
         proptest! {
+            /// unicode-segmentation is the oracle for where the first
+            /// character ends; this checks the rest: one of them, the
+            /// same letter in any case.
+            #[test]
+            fn takes_the_whole_first_character_in_any_case(name in names()) {
+                let (initial, first) = (first_letter(&name), name.graphemes(true).next());
+                prop_assert_eq!(initial.graphemes(true).count(), 1, "{:?}", initial);
+                prop_assert_eq!(folded(&initial), folded(first.unwrap_or_default()));
+            }
+
             #[test]
             fn writes_black_or_white_whatever_the_alpha(argb in any::<u32>()) {
                 let text = text_color_on(argb);
