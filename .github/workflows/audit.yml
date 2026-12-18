@@ -1,0 +1,35 @@
+name: Audit
+
+# What `cargo deny check` says changes for two reasons, with a trigger for
+# each: the dependencies or the policy changed, or a new advisory came out.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - deny.toml
+      - .github/workflows/audit.yml
+  pull_request:
+    paths:
+      - "**/Cargo.toml"
+      - "**/Cargo.lock"
+      - deny.toml
+      - .github/workflows/audit.yml
+  # Advisories come out with nothing changing here: Mondays at 06:17 UTC.
+  schedule:
+    - cron: "17 6 * * 1"
+  # And by hand, from the Actions tab.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: taiki-e/install-action@cargo-deny
+      # --locked: the lock file as committed, not one resolved afresh.
+      - run: cargo deny --locked check

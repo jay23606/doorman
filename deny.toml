@@ -1,0 +1,55 @@
+# What Doorman accepts from the crates it depends on. `cargo deny check`
+# holds Cargo.lock to it.
+
+[advisories]
+# Looked up in the RustSec database. A known vulnerability always fails.
+# A yanked release would only warn: its author withdrew it, most often for
+# a bad bug, and cargo goes on using one the lock file already names.
+yanked = "deny"
+# Each advisory left out below says why. One that no longer matches anything
+# fails, so an exception does not outlive its reason.
+unused-ignored-advisory = "deny"
+ignore = [
+    # A bug in the SQLite that libsqlite3-sys can build from its own copy.
+    # Doorman does not ask for that (`bundled`): it links the system's
+    # SQLite to read Safari's database. rusqlite 0.41 or later would also
+    # clear it.
+    { id = "RUSTSEC-2026-0459", reason = "about the bundled SQLite, which Doorman does not build" },
+]
+
+[licenses]
+# Most of these crates end up inside the app people download, so each has
+# to come under a license that lets it be shipped that way and asks at most
+# for its notice to be kept. A license missing here fails, which is the
+# moment to read it.
+allow = [
+    "0BSD", # Doorman's own
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "Unicode-3.0",
+    "Zlib",
+]
+
+[bans]
+# Two versions of one crate cost build time and size, not correctness: they
+# are listed, not refused.
+multiple-versions = "warn"
+# `*` as a version takes any release, breaking ones too.
+wildcards = "deny"
+
+# The advisory ignored above starts to apply the day libsqlite3-sys builds a
+# SQLite of its own. These are the features that make it, refused for the
+# versions the advisory covers: enabling one means going back to that entry.
+[[bans.features]]
+crate = "libsqlite3-sys:<0.39"
+deny = ["bundled", "bundled-windows"]
+
+[sources]
+# No git repositories and no other registries. The lock file pins a git
+# dependency to a commit, but advisories are matched to crates.io releases
+# alone, so nothing here would ever speak of it. A crate kept at a local
+# path is not looked at: that is code in this repository, with no advisory
+# to be had either.
+unknown-registry = "deny"
+unknown-git = "deny"
