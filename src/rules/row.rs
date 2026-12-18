@@ -12,15 +12,15 @@ pub(super) struct RowName {
 }
 
 impl RowName {
-    /// The one row in `choices` with these names. None, with the reason
-    /// printed, when no row has them or several do: a rule cannot tell twins
-    /// apart, so the panel has to ask.
-    pub(super) fn only_in<'a>(&self, choices: &'a [Choice]) -> Option<&'a Choice> {
+    /// The one row in `choices` with these names, or why there is none: no
+    /// row has them or several do. A rule cannot tell twins apart, so the
+    /// panel has to ask.
+    pub(super) fn only_in<'a>(&self, choices: &'a [Choice]) -> Result<&'a Choice, String> {
         let rows: Vec<_> = choices.iter().filter(|c| self.names(c)).collect();
-        if rows.len() != 1 {
-            self.say_it_fits_no_single_row(rows.len(), choices);
+        match rows[..] {
+            [row] => Ok(row),
+            _ => Err(self.no_single_row(rows.len(), choices)),
         }
-        rows.first().copied().filter(|_| rows.len() == 1)
     }
 
     /// In any case: people write JOARIUM as joarium.
@@ -30,11 +30,11 @@ impl RowName {
             && choice.profile.as_ref().map(lower) == self.profile.as_ref().map(lower)
     }
 
-    /// Print why the panel asks, and the rows there are to name instead.
-    fn say_it_fits_no_single_row(&self, found: usize, choices: &[Choice]) {
+    /// Why the panel asks, and the rows there are to name instead.
+    fn no_single_row(&self, found: usize, choices: &[Choice]) -> String {
         let rows: Vec<_> = choices.iter().map(|c| Self::of(c).to_string()).collect();
-        eprintln!("doorman: a rule needs one row named {self}, there are {found}");
-        eprintln!("doorman: the rows are {}", rows.join(", "));
+        let rows = rows.join(", ");
+        format!("a rule needs one row named {self}, there are {found}; the rows are {rows}")
     }
 
     fn of(choice: &Choice) -> Self {

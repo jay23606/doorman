@@ -41,22 +41,32 @@ pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[
     let rules = read(file);
     let first_match = |now| rules.iter().find(|rule| rule.matches(url, sender, now));
     let rule = local_time::now().and_then(first_match);
-    let choice = rule.and_then(|rule| rule.row.only_in(choices));
+    let choice = rule.and_then(|rule| row_named(rule, choices));
     choice.is_some_and(|choice| launched(choice, url))
 }
 
+/// The one row in `choices` that `rule` names, or none, with why printed.
+fn row_named<'a>(rule: &Rule, choices: &'a [Choice]) -> Option<&'a Choice> {
+    let say_why = |reason: &String| eprintln!("doorman: {reason}");
+    rule.row.only_in(choices).inspect_err(say_why).ok()
+}
+
 /// The rules in `file`, read afresh for each link. No rules without the
-/// file, or when anything in it is wrong.
+/// file, or when anything in it is wrong, which is printed.
 fn read(file: &Path) -> Vec<Rule> {
-    let rules = match fs::read_to_string(file) {
-        Ok(json) => parse::rules(&json),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(vec![]),
-        Err(error) => Err(error.to_string()),
-    };
-    rules.unwrap_or_else(|reason| {
+    rules_in(file).unwrap_or_else(|reason| {
         eprintln!("doorman: ignoring {}: {reason}", file.display());
         vec![]
     })
+}
+
+/// The rules in `file`, none if there is no file, or what is wrong with it.
+fn rules_in(file: &Path) -> Result<Vec<Rule>, String> {
+    match fs::read_to_string(file) {
+        Ok(json) => parse::rules(&json),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(vec![]),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 // shortcut: only a program that cannot start counts as failed. One that starts

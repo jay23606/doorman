@@ -1,0 +1,34 @@
+# cargo-mutants settings that hold on every platform. Run it through
+# scripts/mutants.sh, which leaves out the files the platform does not
+# build: this file cannot say which platform it is on.
+
+# Build only what Cargo.lock records, as CI and the release do, so a
+# Cargo.toml that moved on without it fails instead of picking versions.
+additional_cargo_args = ["--locked"]
+
+# The tests each mutant runs: those scripts/coverage.sh runs, less
+# discovery_on_this_machine, which reads this computer's browsers and, on
+# macOS, writes Safari's profile menu to the real Application Support. A
+# mutant could write nonsense there. latency is left out because a run of
+# many builds at once slows it down, and a budget it then misses would
+# count as catching the mutant.
+additional_cargo_test_args = [
+    "--lib",
+    "--bins",
+    "--test", "binary",
+    "--test", "chromium_discovery",
+    "--test", "discovery_in_an_empty_home",
+    "--test", "row_ids",
+    "--test", "save_order",
+    "--test", "snap_and_flatpak",
+    "--test", "xdg_folders",
+]
+
+# Mutants that behave exactly like the code they replace, so no test can
+# ever catch them.
+exclude_re = [
+    # With from == to, both arms rotate a single row.
+    "replace < with <= in move_choice$",
+    # > and >= differ only when the ends are equal, which parse refuses.
+    "replace > with >= in Hours::contains$",
+]

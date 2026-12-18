@@ -1,7 +1,8 @@
 //! Where Linux keeps Chromium-family browsers and how it opens a profile.
 
 use super::Browser;
-use crate::choice::Target;
+use crate::choice::{Choice, Target};
+use std::path::Path;
 
 pub const BROWSERS: &[Browser] = &[
     Browser {
@@ -89,6 +90,23 @@ pub fn target(app: &str, flags: &[&str]) -> Target {
         program: app.into(),
         args: flags.iter().map(|&f| f.into()).collect(),
     }
+}
+
+/// The choices of `browsers` installed some other `way` than as a package,
+/// such as "snap". Their ids start with it: one browser installed two ways
+/// then has rows that are told apart, and a packaged one keeps the ids that
+/// saved orders already hold.
+pub fn choices_installed_as(
+    way: &str,
+    browsers: &[Browser],
+    applications: &Path,
+    app_data: &Path,
+) -> Vec<Choice> {
+    let mut found = super::choices(browsers, applications, app_data);
+    for choice in &mut found {
+        choice.id = format!("{way} {}", choice.id);
+    }
+    found
 }
 
 #[cfg(test)]

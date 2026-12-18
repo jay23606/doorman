@@ -1,0 +1,51 @@
+name: Mutants
+
+# Mutation testing, as scripts/mutants.sh describes. A pull request has
+# only the lines it changes mutated, which takes minutes. Run by hand, it
+# mutates everything.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  mutants:
+    strategy:
+      # One platform's gaps say nothing about the other's.
+      fail-fast: false
+      matrix:
+        os: [macos-26, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      CARGO_MUTANTS_JOBS: 2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # On a pull request this is the merge commit GitHub made; 2 also
+          # fetches its parents, the base it merged onto among them.
+          fetch-depth: 2
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev weston
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # Pinned: a new release can mutate in new ways and fail a pull
+      # request that changed nothing about its tests.
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@27.1.0
+      # The changes in the tree being tested: the merge commit against its
+      # first parent. The base branch's tip can move on after that commit
+      # is made, and a rerun tests the same commit.
+      - if: github.event_name == 'pull_request'
+        run: |
+          git diff HEAD^1 HEAD > changes.diff
+          scripts/mutants.sh --in-diff changes.diff
+      - if: github.event_name != 'pull_request'
+        run: scripts/mutants.sh
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-${{ runner.os }}
+          path: mutants.out
