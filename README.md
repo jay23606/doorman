@@ -8,8 +8,8 @@ open with Return or a click. ⌘1 to ⌘9 (Ctrl on Linux) open a row by its
 position. Escape opens nothing, and so does a click elsewhere on macOS.
 Drag a row by its handle to reorder; the order is remembered.
 
-macOS 26 or later, or Linux with GTK 4.12 or later; Windows and more are
-in [ROADMAP.md](ROADMAP.md).
+macOS 26 or later, or Linux with GTK 4.12 or later. Windows has no picker
+yet; that and more are in [ROADMAP.md](ROADMAP.md).
 
 ## What it finds
 
@@ -228,8 +228,9 @@ then on: commit them. When one fails, fix the code, or, if such input
 never reaches it, leave it out of the generator and say why there.
 
 On Linux the window tests need a display: `scripts/headless.sh cargo test`
-gives them a hidden one, using weston. CI requires every measured line to
-be tested; the macOS panel and Safari's menu are not measured.
+gives them a hidden one, using weston. On Windows, run the scripts from Git
+Bash, as CI does. CI requires every measured line to be tested; the macOS
+panel and Safari's menu are not measured.
 
 `cargo deny check` holds the crates in `Cargo.lock` to `deny.toml`: no
 known advisory or yanked release, only the licenses listed, nothing from a
@@ -247,9 +248,10 @@ the lock file.
 Coverage says a line ran; this says whether any test would notice it
 going wrong. A change no test notices is a missed mutant, listed in
 `mutants.out/missed.txt`. CI tries the mutants in the lines a pull
-request changes, on macOS and Linux; `scripts/mutants.sh -j 4` tries them
-all, in about five minutes. A pull request that only weakens a test
-changes no line with mutants in it, so only the full run catches that.
+request changes, on macOS, Linux and Windows; `scripts/mutants.sh -j 4`
+tries them all, in five to ten minutes. A pull request that only weakens
+a test changes no line with mutants in it, so only the full run catches
+that.
 
 When a mutant is missed, write the test that would have failed. If the
 mutant behaves exactly like the original, so that no test could tell
