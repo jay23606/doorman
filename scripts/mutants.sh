@@ -3,7 +3,8 @@
 # <= or a function returning an empty list, and expect a test to fail. A
 # change no test notices is code the tests run without checking. Needs
 # cargo-mutants. Arguments go to it, such as --file src/order.rs or
-# --in-diff changes.diff. The results are in mutants.out/.
+# --in-diff changes.diff, with paths from the repository's root, where it
+# runs. The results are in mutants.out/ there.
 #
 # cargo-mutants reads the source without compiling it, so it does not know
 # which files this platform builds. Mutants in the others would build

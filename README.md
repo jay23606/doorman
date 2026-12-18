@@ -192,7 +192,7 @@ work but are untested.
 ```sh
 cargo test                       # unit, integration and latency tests
 scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
-scripts/mutants.sh               # fails on code run but not checked; cargo-mutants
+scripts/mutants.sh               # fails on unchecked code; cargo-mutants
 cargo deny check                 # advisories, licenses, sources; cargo-deny
 # the rest is macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
