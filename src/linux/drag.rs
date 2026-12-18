@@ -24,20 +24,22 @@ fn source(
     source.connect_prepare(move |source, x, y| {
         let list = list.upgrade()?;
         let carried = u32::try_from(carry(grabbed(&list, x, y)?)?).ok()?;
-        carry_picture_of(source, &list, x, y);
+        if let Some((picture, (held_x, held_y))) = row_picture(&list, x, y) {
+            source.set_icon(Some(&picture), held_x, held_y);
+        }
         Some(gdk::ContentProvider::for_value(&carried.to_value()))
     });
     source
 }
 
-/// Show a picture of the row at `x`, `y` under the pointer, held there.
-fn carry_picture_of(source: &gtk::DragSource, list: &gtk::ListBox, x: f64, y: f64) -> Option<()> {
+/// A picture of the row at `x`, `y`, to carry under the pointer, and where
+/// in the row the pointer holds it.
+fn row_picture(list: &gtk::ListBox, x: f64, y: f64) -> Option<(gtk::WidgetPaintable, (i32, i32))> {
     let row = list.row_at_y(y as i32)?;
     let bounds = row.compute_bounds(list)?;
     let picture = gtk::WidgetPaintable::new(Some(&row));
     let held = (x as i32 - bounds.x() as i32, y as i32 - bounds.y() as i32);
-    source.set_icon(Some(&picture), held.0, held.1);
-    Some(())
+    Some((picture, held))
 }
 
 /// The position of the row whose handle is at `x`, `y`.
