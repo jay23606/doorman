@@ -39,8 +39,8 @@ menu, less those the tabs database no longer has. Still missing:
 
 ## Rules that skip the panel
 
-Rules by link text and time are in, and by source app on macOS (see the
-README). Still to do:
+Rules by link text and time are in, and by source app on macOS (see
+[docs/rules.md](docs/rules.md)). Still to do:
 
 - **Place:** at the office, open in the work profile. Needs Location
   Services, one more permission to ask for.

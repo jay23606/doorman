@@ -6,7 +6,7 @@ use crate::any_case::tests::names;
 use proptest::{prelude::*, sample::Index};
 use serde_json::{Map, Value};
 
-/// The keys the README lists.
+/// The keys docs/rules.md lists.
 const KEYS: [&str; 6] = ["url", "app", "days", "hours", "browser", "profile"];
 
 /// Any JSON value, small.
@@ -46,7 +46,7 @@ fn value_for(key: &str) -> BoxedStrategy<Value> {
 }
 
 /// An object shaped like a rule: each key there or not, and now and then
-/// one the README does not list.
+/// one docs/rules.md does not list.
 fn rule() -> impl Strategy<Value = Value> {
     let odds = |key| if key == "browser" { 0.9 } else { 0.4 };
     let field = |key: &'static str| prop::option::weighted(odds(key), value_for(key));

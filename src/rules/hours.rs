@@ -103,7 +103,7 @@ mod properties {
         format!("{:02}:{:02}", minute / 60, minute % 60)
     }
 
-    /// Hours as the README writes them, with one character swapped for
+    /// Hours as docs/rules.md writes them, with one character swapped for
     /// another: near misses, which any text would almost never be.
     fn nearly_hours() -> impl Strategy<Value = String> {
         let other = prop::sample::select("0123456789:+- ".chars().collect::<Vec<_>>());
