@@ -159,6 +159,30 @@ mod tests {
     }
 
     #[gtk::test]
+    fn highlights_the_row_a_drag_is_over_until_it_leaves_or_drops() {
+        let (window, list) = shown_list();
+        let target = target(&list, |_, _| {});
+        let move_over = |y: f64| {
+            let args: [&dyn ToValue; 2] = [&0f64, &y];
+            target.emit_by_name::<gdk::DragAction>("motion", &args);
+        };
+        let second = list.row_at_index(1).unwrap();
+        let lit = || second.state_flags().contains(gtk::StateFlags::DROP_ACTIVE);
+        move_over(second_row_y(&list));
+        assert!(lit());
+        move_over(-50.0);
+        assert!(!lit(), "over no row");
+        move_over(second_row_y(&list));
+        target.emit_by_name::<()>("leave", &[]);
+        assert!(!lit(), "after the drag left");
+        move_over(second_row_y(&list));
+        let args: [&dyn ToValue; 3] = [&glib::BoxedValue(0u32.to_value()), &0.0, &1.0];
+        target.emit_by_name::<bool>("drop", &args);
+        assert!(!lit(), "after the drop");
+        window.destroy();
+    }
+
+    #[gtk::test]
     fn reports_where_a_row_was_dropped() {
         let (window, list) = shown_list();
         let dropped = Rc::new(Cell::new(None));
