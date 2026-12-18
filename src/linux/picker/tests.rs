@@ -1,7 +1,7 @@
 //! Drives a real picker window and checks what it opens.
 
 use super::*;
-use crate::linux::testing::{application, choice};
+use crate::linux::testing::{application, choice, wait_for_layout};
 use doorman::choice::Target;
 use std::{
     cell::Cell,
@@ -131,9 +131,7 @@ fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
         *KEPT.lock().unwrap() = choices.iter().map(Choice::title).collect();
     });
     let list = shown.picker.rows.widget();
-    while list.width() == 0 {
-        glib::MainContext::default().iteration(true);
-    }
+    wait_for_layout(list);
     let controllers = list.observe_controllers();
     let found = || (0..controllers.n_items()).filter_map(|i| controllers.item(i));
     let source = found()
@@ -164,9 +162,7 @@ fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
     assert_eq!(*KEPT.lock().unwrap(), "WorkHome");
     // Dropped where it already is, once the rebuilt rows are laid out,
     // nothing is kept.
-    while list.row_at_index(0).unwrap().width() == 0 {
-        glib::MainContext::default().iteration(true);
-    }
+    wait_for_layout(&list.row_at_index(0).unwrap());
     KEPT.lock().unwrap().clear();
     assert!(drop(&0u32.to_value()));
     assert_eq!(*KEPT.lock().unwrap(), "");
@@ -186,9 +182,7 @@ fn a_row_dragged_while_searching_moves_among_all_rows() {
     picker.keep_order.set(|_| {});
     picker.search.set_text("W");
     let list = picker.rows.widget();
-    while list.width() == 0 {
-        glib::MainContext::default().iteration(true);
-    }
+    wait_for_layout(list);
     // Wonder, second on screen, onto Work, first on screen; Home is hidden.
     let carried = picker.rows.choice_at(1).unwrap();
     assert!(picker.move_row(carried, 0));

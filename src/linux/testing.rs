@@ -5,6 +5,8 @@ use gtk::{gdk, gio, glib, prelude::*};
 use std::{
     path::PathBuf,
     sync::atomic::{AtomicUsize, Ordering},
+    thread,
+    time::{Duration, Instant},
 };
 
 pub fn choice(title: &str, picture: Option<Picture>) -> Choice {
@@ -38,4 +40,18 @@ pub fn png(name: &str) -> PathBuf {
     let texture = gdk::MemoryTexture::new(1, 1, gdk::MemoryFormat::R8g8b8a8, &pixel, 4);
     texture.save_to_png(&path).unwrap();
     path
+}
+
+/// Run GTK's main loop until `widget` has been laid out. Fails after a few
+/// seconds, rather than wait forever for a widget that is never shown.
+pub fn wait_for_layout(widget: &impl IsA<gtk::Widget>) {
+    let deadline = Instant::now() + Duration::from_secs(5);
+    let context = glib::MainContext::default();
+    while widget.as_ref().width() == 0 {
+        let name = widget.type_().name();
+        assert!(Instant::now() < deadline, "{name} was never laid out");
+        if !context.iteration(false) {
+            thread::sleep(Duration::from_millis(1));
+        }
+    }
 }

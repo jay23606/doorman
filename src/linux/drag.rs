@@ -90,6 +90,7 @@ fn highlight_row_at(list: &gtk::ListBox, y: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::linux::testing::wait_for_layout;
     use std::{cell::Cell, rc::Rc};
 
     /// Two rows on screen, laid out, each a title then a handle.
@@ -105,9 +106,7 @@ mod tests {
         }
         let window = gtk::Window::builder().child(&list).build();
         window.present();
-        while list.width() == 0 {
-            glib::MainContext::default().iteration(true);
-        }
+        wait_for_layout(&list);
         (window, list)
     }
 
