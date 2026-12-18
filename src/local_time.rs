@@ -1,10 +1,8 @@
 //! The day of the week and time of day where this computer is.
 
-use std::ptr;
-
-unsafe extern "C" {
-    fn tzset();
-}
+#[cfg(unix)]
+#[path = "local_time/unix.rs"]
+mod system;
 
 /// A point in the week.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -17,12 +15,8 @@ pub struct Moment {
 
 /// Now in local time, or None when the system cannot tell.
 pub fn now() -> Option<Moment> {
-    // localtime_r need not read the time zone by itself.
-    unsafe { tzset() };
-    let time = unsafe { libc::time(ptr::null_mut()) };
-    let mut local: libc::tm = unsafe { std::mem::zeroed() };
-    let filled = unsafe { !libc::localtime_r(&time, &mut local).is_null() };
-    filled.then(|| Moment {
+    let local = system::local_now()?;
+    Some(Moment {
         weekday: local.tm_wday as u8,
         minute: (local.tm_hour * 60 + local.tm_min) as u16,
     })
