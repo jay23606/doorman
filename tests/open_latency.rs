@@ -7,7 +7,7 @@ use std::{
     env, fs,
     io::{BufRead, BufReader},
     net::TcpListener,
-    path::Path,
+    path::{Path, PathBuf},
     process::Command,
     sync::mpsc::{self, Receiver},
     thread,
@@ -42,11 +42,13 @@ fn chrome_asks_for_the_page_within_its_budget() {
 #[allow(irrefutable_let_patterns)]
 fn headless_chrome(scratch: &Path) -> Target {
     let applications = if cfg!(target_os = "macos") {
-        "/Applications"
+        PathBuf::from("/Applications")
+    } else if cfg!(target_os = "windows") {
+        PathBuf::from(env::var_os("ProgramFiles").unwrap())
     } else {
-        "/usr/bin"
+        PathBuf::from("/usr/bin")
     };
-    let found = chromium::choices(chromium::BROWSERS, Path::new(applications), scratch);
+    let found = chromium::choices(chromium::BROWSERS, &applications, scratch);
     let chrome = found.into_iter().find(|choice| choice.browser == "Chrome");
     let mut target = chrome.expect("Chrome is not installed").target;
     let Target::Run { args, .. } = &mut target else {
@@ -99,9 +101,17 @@ fn requests_for(listener: TcpListener, line_start: String) -> Receiver<()> {
     asked
 }
 
+/// Lists the Chrome processes there are.
+#[cfg(unix)]
+const LIST_CHROME: &[&str] = &["pgrep", "-fil", "chrome"];
+#[cfg(windows)]
+const LIST_CHROME: &[&str] = &["tasklist", "/fi", "imagename eq chrome.exe"];
+
 /// The Chrome processes there are, to tell why one never asked.
 fn processes() -> String {
-    let listed = Command::new("pgrep").args(["-fil", "chrome"]).output();
+    let listed = Command::new(LIST_CHROME[0])
+        .args(&LIST_CHROME[1..])
+        .output();
     let listed = listed.map(|o| String::from_utf8_lossy(&o.stdout).into_owned());
     let lines = listed.unwrap_or_default();
     let short = |line: &str| line.chars().take(400).collect::<String>();
@@ -115,6 +125,30 @@ fn processes() -> String {
 
 /// Only the Chrome started here has `scratch` in its arguments.
 fn quit_chrome_using(scratch: &Path) {
-    let _ = Command::new("pkill").arg("-f").arg(scratch).status();
+    let _ = quit_command(scratch).status();
     thread::sleep(Duration::from_secs(1));
+}
+
+#[cfg(unix)]
+fn quit_command(scratch: &Path) -> Command {
+    let mut pkill = Command::new("pkill");
+    pkill.arg("-f").arg(scratch);
+    pkill
+}
+
+/// Windows has no pkill: PowerShell ends each Chrome process whose command
+/// line holds `scratch`. Helpers that ended with the browser before their
+/// turn are passed over.
+#[cfg(windows)]
+fn quit_command(scratch: &Path) -> Command {
+    let script = format!(
+        "Get-CimInstance Win32_Process -Filter \"name = 'chrome.exe'\" | \
+         Where-Object CommandLine -like '*{}*' | \
+         Invoke-CimMethod -MethodName Terminate -ErrorAction SilentlyContinue | \
+         Out-Null",
+        scratch.display()
+    );
+    let mut powershell = Command::new("powershell");
+    powershell.args(["-NoProfile", "-Command", &script]);
+    powershell
 }
