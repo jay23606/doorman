@@ -109,13 +109,19 @@ mod tests {
             (1..8usize).prop_flat_map(|len| (Just(len), 0..len, 0..len))
         }
 
-        /// Titles, all different, and the same titles in any order.
+        /// Titles, all different, in the order saved and the order found,
+        /// both shuffled by proptest. A BTreeSet, as a HashSet's order
+        /// comes from its hasher's random keys: a seed would not replay
+        /// the same case, and shrinking would chase a moving one.
         fn saved_and_found(
             title: &'static str,
         ) -> impl Strategy<Value = (Vec<String>, Vec<String>)> {
-            prop::collection::hash_set(title, 0..6).prop_flat_map(|titles| {
-                let saved: Vec<_> = titles.into_iter().collect();
-                (Just(saved.clone()), Just(saved).prop_shuffle())
+            prop::collection::btree_set(title, 0..6).prop_flat_map(|titles| {
+                let titles: Vec<_> = titles.into_iter().collect();
+                (
+                    Just(titles.clone()).prop_shuffle(),
+                    Just(titles).prop_shuffle(),
+                )
             })
         }
 
