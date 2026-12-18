@@ -46,17 +46,21 @@ pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[
 }
 
 /// The rules in `file`, read afresh for each link. No rules without the
-/// file, or when anything in it is wrong.
+/// file, or when anything in it is wrong, which is printed.
 fn read(file: &Path) -> Vec<Rule> {
-    let rules = match fs::read_to_string(file) {
-        Ok(json) => parse::rules(&json),
-        Err(error) if error.kind() == ErrorKind::NotFound => Ok(vec![]),
-        Err(error) => Err(error.to_string()),
-    };
-    rules.unwrap_or_else(|reason| {
+    rules_in(file).unwrap_or_else(|reason| {
         eprintln!("doorman: ignoring {}: {reason}", file.display());
         vec![]
     })
+}
+
+/// The rules in `file`, none if there is no file, or what is wrong with it.
+fn rules_in(file: &Path) -> Result<Vec<Rule>, String> {
+    match fs::read_to_string(file) {
+        Ok(json) => parse::rules(&json),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(vec![]),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 // shortcut: only a program that cannot start counts as failed. One that starts
