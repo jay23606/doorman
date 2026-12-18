@@ -38,6 +38,13 @@ multiple-versions = "warn"
 # `*` as a version takes any release, breaking ones too.
 wildcards = "deny"
 
+# The advisory ignored above starts to apply the day libsqlite3-sys builds a
+# SQLite of its own. These are the features that make it, refused for the
+# versions the advisory covers: enabling one means going back to that entry.
+[[bans.features]]
+crate = "libsqlite3-sys:<0.39"
+deny = ["bundled", "bundled-windows"]
+
 [sources]
 # Only crates.io. Advisories are written about releases published there; a
 # crate taken from a git repository is whatever its branch holds that day.
