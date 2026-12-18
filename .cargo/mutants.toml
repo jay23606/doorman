@@ -2,6 +2,10 @@
 # scripts/mutants.sh, which leaves out the files the platform does not
 # build: this file cannot say which platform it is on.
 
+# Build only what Cargo.lock records, as CI and the release do, so a
+# Cargo.toml that moved on without it fails instead of picking versions.
+additional_cargo_args = ["--locked"]
+
 # The tests each mutant runs: those scripts/coverage.sh runs, less
 # discovery_on_this_machine, which reads this computer's browsers and, on
 # macOS, writes Safari's profile menu to the real Application Support. A
