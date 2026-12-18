@@ -75,8 +75,12 @@ fn listen_to_drops(picker: &Rc<Picker>) {
     });
 }
 
+/// The name of the picker's key controller, apart from those GTK adds.
+const KEYS: &str = "picker-keys";
+
 fn listen_to_keys(picker: &Rc<Picker>) {
     let keys = gtk::EventControllerKey::new();
+    keys.set_name(Some(KEYS));
     // Ahead of the search field, which would take the arrows.
     keys.set_propagation_phase(gtk::PropagationPhase::Capture);
     let this = picker.clone();

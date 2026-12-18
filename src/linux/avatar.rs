@@ -150,6 +150,39 @@ mod tests {
         std::fs::remove_file(icon).unwrap();
     }
 
+    #[gtk::test]
+    fn shows_the_browsers_own_icon_or_a_generic_one() {
+        let icon = browser_icon("/usr/bin/google-chrome-stable");
+        let name = icon.icon_name().expect("an icon");
+        assert!(
+            ["google-chrome", "web-browser"].contains(&name.as_str()),
+            "{name}"
+        );
+    }
+
+    #[gtk::test]
+    fn writes_the_initial_dark_on_a_light_circle_and_light_on_a_dark_one() {
+        let class_of_letter = |color| {
+            let icon = initial("Work", color);
+            let mut children = std::iter::successors(icon.first_child(), |w| w.next_sibling());
+            let letter = children.find(|w| w.is::<gtk::Label>()).expect("a letter");
+            ["on-light", "on-dark"]
+                .into_iter()
+                .find(|&c| letter.has_css_class(c))
+        };
+        assert_eq!(class_of_letter(0xFFFF_F176), Some("on-light"));
+        assert_eq!(class_of_letter(0xFF1A_73E8), Some("on-dark"));
+    }
+
+    #[gtk::test]
+    fn draws_the_circle_as_big_as_a_picture() {
+        let circle = circle(0xFF11_2233);
+        assert_eq!(
+            (circle.content_width(), circle.content_height()),
+            (SIZE, SIZE)
+        );
+    }
+
     #[test]
     fn names_the_icon_after_the_executable_without_its_channel() {
         assert_eq!(icon_name("/usr/bin/google-chrome-stable"), "google-chrome");

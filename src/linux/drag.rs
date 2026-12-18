@@ -24,20 +24,21 @@ fn source(
     source.connect_prepare(move |source, x, y| {
         let list = list.upgrade()?;
         let carried = u32::try_from(carry(grabbed(&list, x, y)?)?).ok()?;
-        carry_picture_of(source, &list, x, y);
+        let (picture, (held_x, held_y)) = row_picture(&list, x, y)?;
+        source.set_icon(Some(&picture), held_x, held_y);
         Some(gdk::ContentProvider::for_value(&carried.to_value()))
     });
     source
 }
 
-/// Show a picture of the row at `x`, `y` under the pointer, held there.
-fn carry_picture_of(source: &gtk::DragSource, list: &gtk::ListBox, x: f64, y: f64) -> Option<()> {
+/// A picture of the row at `x`, `y`, to carry under the pointer, and where
+/// in the row the pointer holds it.
+fn row_picture(list: &gtk::ListBox, x: f64, y: f64) -> Option<(gtk::WidgetPaintable, (i32, i32))> {
     let row = list.row_at_y(y as i32)?;
     let bounds = row.compute_bounds(list)?;
     let picture = gtk::WidgetPaintable::new(Some(&row));
     let held = (x as i32 - bounds.x() as i32, y as i32 - bounds.y() as i32);
-    source.set_icon(Some(&picture), held.0, held.1);
-    Some(())
+    Some((picture, held))
 }
 
 /// The position of the row whose handle is at `x`, `y`.
@@ -90,9 +91,12 @@ fn highlight_row_at(list: &gtk::ListBox, y: f64) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::linux::testing::wait_for_layout;
     use std::{cell::Cell, rc::Rc};
 
-    /// Two rows on screen, laid out, each a title then a handle.
+    /// Two rows on screen, laid out, each a title then a handle. They are set
+    /// in from the list's left, so a place in a row is not the same place in
+    /// the list.
     fn shown_list() -> (gtk::Window, gtk::ListBox) {
         let list = gtk::ListBox::new();
         for title in ["Home", "Work"] {
@@ -102,12 +106,11 @@ mod tests {
             handle.add_css_class("handle");
             row.append(&handle);
             list.append(&row);
+            list.last_child().unwrap().set_margin_start(7);
         }
         let window = gtk::Window::builder().child(&list).build();
         window.present();
-        while list.width() == 0 {
-            glib::MainContext::default().iteration(true);
-        }
+        wait_for_layout(&list);
         (window, list)
     }
 
@@ -138,6 +141,43 @@ mod tests {
         assert!(prepare(x, -50.0).is_none());
         assert_eq!(grabbed(&list, x, y), Some(1));
         assert_eq!(grabbed(&list, 1.0, y), None);
+        window.destroy();
+    }
+
+    #[gtk::test]
+    fn carries_a_picture_of_the_row_held_where_it_was_grabbed() {
+        let (window, list) = shown_list();
+        let row = list.row_at_index(1).unwrap();
+        let bounds = row.compute_bounds(&list).unwrap();
+        // 5 pixels into the row from its left, 3 from its top.
+        let (x, y) = (f64::from(bounds.x()) + 5.0, f64::from(bounds.y()) + 3.0);
+        let (picture, held) = row_picture(&list, x, y).unwrap();
+        assert_eq!(picture.widget(), Some(row.upcast()));
+        assert_eq!(held, (5, 3));
+        window.destroy();
+    }
+
+    #[gtk::test]
+    fn highlights_the_row_a_drag_is_over_until_it_leaves_or_drops() {
+        let (window, list) = shown_list();
+        let target = target(&list, |_, _| {});
+        let move_over = |y: f64| {
+            let args: [&dyn ToValue; 2] = [&0f64, &y];
+            target.emit_by_name::<gdk::DragAction>("motion", &args);
+        };
+        let second = list.row_at_index(1).unwrap();
+        let lit = || second.state_flags().contains(gtk::StateFlags::DROP_ACTIVE);
+        move_over(second_row_y(&list));
+        assert!(lit());
+        move_over(-50.0);
+        assert!(!lit(), "over no row");
+        move_over(second_row_y(&list));
+        target.emit_by_name::<()>("leave", &[]);
+        assert!(!lit(), "after the drag left");
+        move_over(second_row_y(&list));
+        let args: [&dyn ToValue; 3] = [&glib::BoxedValue(0u32.to_value()), &0.0, &1.0];
+        target.emit_by_name::<bool>("drop", &args);
+        assert!(!lit(), "after the drop");
         window.destroy();
     }
 

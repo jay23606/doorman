@@ -29,7 +29,7 @@ fn unseen_parent() -> gtk::Window {
 pub fn content(search: &gtk::Entry, url: &str, rows: &gtk::ListBox) -> gtk::Box {
     let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
     content.add_css_class("picker");
-    content.set_size_request(WIDTH, -1);
+    content.set_width_request(WIDTH);
     content.append(search);
     content.append(&link_label(url));
     content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
@@ -55,4 +55,44 @@ fn link_label(url: &str) -> gtk::Label {
     link.set_xalign(0.0);
     link.add_css_class("link");
     link
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::linux::testing::application;
+
+    #[gtk::test]
+    fn gives_the_window_a_parent_that_is_never_shown() {
+        let window = window(
+            &application(),
+            &gtk::Box::new(gtk::Orientation::Vertical, 0),
+        );
+        let parent = window.transient_for().expect("a parent");
+        assert!(parent.is_realized() && !parent.is_visible());
+        window.destroy();
+    }
+
+    #[gtk::test]
+    fn shows_the_search_field_then_the_link_then_the_rows() {
+        let (search, rows) = (search_entry(), gtk::ListBox::new());
+        let url = "https://example.com/a/long/path";
+        let content = content(&search, url, &rows);
+        let children: Vec<_> =
+            std::iter::successors(content.first_child(), |w| w.next_sibling()).collect();
+        assert_eq!(children.len(), 4);
+        assert_eq!(children[0], search.clone().upcast::<gtk::Widget>());
+        let link = children[1].downcast_ref::<gtk::Label>().expect("the link");
+        assert_eq!(link.text(), url);
+        assert_eq!(link.ellipsize(), pango::EllipsizeMode::Middle);
+        assert_eq!(children[3], rows.upcast::<gtk::Widget>());
+    }
+
+    #[gtk::test]
+    fn asks_in_the_search_field_what_to_open_the_link_with() {
+        let search = search_entry();
+        assert_eq!(search.placeholder_text().as_deref(), Some("Open with…"));
+        let icon = search.icon_name(gtk::EntryIconPosition::Primary);
+        assert_eq!(icon.as_deref(), Some("system-search-symbolic"));
+    }
 }

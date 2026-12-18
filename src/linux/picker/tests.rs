@@ -1,8 +1,9 @@
 //! Drives a real picker window and checks what it opens.
 
 use super::*;
-use crate::linux::testing::{application, choice};
+use crate::linux::testing::{application, choice, wait_for_layout};
 use doorman::choice::Target;
+use gtk::glib::translate::IntoGlib;
 use std::{
     cell::Cell,
     fs,
@@ -43,6 +44,19 @@ fn shown(test: &str) -> Shown {
         finished,
         opened,
     }
+}
+
+/// Press `key` as the window gets it, through the picker's key controller.
+/// Whether the picker took it.
+fn press_in_window(picker: &Picker, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
+    let controllers = picker.window.observe_controllers();
+    let ours = (0..controllers.n_items())
+        .filter_map(|i| controllers.item(i))
+        .filter_map(|c| c.downcast::<gtk::EventController>().ok())
+        .find(|c| c.name().as_deref() == Some(KEYS))
+        .expect("the window listens to keys");
+    let args: [&dyn ToValue; 3] = [&key.into_glib(), &0u32, &modifiers];
+    ours.emit_by_name::<bool>("key-pressed", &args)
 }
 
 /// What a launched choice recorded, waiting for its process to write it.
@@ -89,14 +103,17 @@ fn a_clicked_row_opens_its_choice() {
 #[gtk::test]
 fn arrows_move_the_highlight_and_a_shortcut_opens_its_row() {
     let shown = shown("keys");
-    let press = |key, modifiers| shown.picker.press(key, modifiers);
+    let press = |key, modifiers| press_in_window(&shown.picker, key, modifiers);
     let plain = gdk::ModifierType::empty();
     press(gdk::Key::Down, plain);
     press(gdk::Key::Down, plain);
     assert_eq!(shown.picker.rows.highlighted_choice(), Some(1));
     press(gdk::Key::Up, plain);
     assert_eq!(shown.picker.rows.highlighted_choice(), Some(0));
-    assert_eq!(press(gdk::Key::a, plain), glib::Propagation::Proceed);
+    assert!(
+        !press(gdk::Key::a, plain),
+        "a letter goes to the search field"
+    );
     press(gdk::Key::_2, gdk::ModifierType::CONTROL_MASK);
     assert_eq!(recorded(&shown.opened[1]), "https://x.example");
 }
@@ -104,9 +121,7 @@ fn arrows_move_the_highlight_and_a_shortcut_opens_its_row() {
 #[gtk::test]
 fn escape_closes_without_opening_anything() {
     let shown = shown("escape");
-    shown
-        .picker
-        .press(gdk::Key::Escape, gdk::ModifierType::empty());
+    press_in_window(&shown.picker, gdk::Key::Escape, gdk::ModifierType::empty());
     assert!(shown.finished.get() && !shown.opened.iter().any(|f| f.exists()));
 }
 
@@ -131,9 +146,7 @@ fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
         *KEPT.lock().unwrap() = choices.iter().map(Choice::title).collect();
     });
     let list = shown.picker.rows.widget();
-    while list.width() == 0 {
-        glib::MainContext::default().iteration(true);
-    }
+    wait_for_layout(list);
     let controllers = list.observe_controllers();
     let found = || (0..controllers.n_items()).filter_map(|i| controllers.item(i));
     let source = found()
@@ -164,9 +177,7 @@ fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
     assert_eq!(*KEPT.lock().unwrap(), "WorkHome");
     // Dropped where it already is, once the rebuilt rows are laid out,
     // nothing is kept.
-    while list.row_at_index(0).unwrap().width() == 0 {
-        glib::MainContext::default().iteration(true);
-    }
+    wait_for_layout(&list.row_at_index(0).unwrap());
     KEPT.lock().unwrap().clear();
     assert!(drop(&0u32.to_value()));
     assert_eq!(*KEPT.lock().unwrap(), "");
@@ -186,9 +197,7 @@ fn a_row_dragged_while_searching_moves_among_all_rows() {
     picker.keep_order.set(|_| {});
     picker.search.set_text("W");
     let list = picker.rows.widget();
-    while list.width() == 0 {
-        glib::MainContext::default().iteration(true);
-    }
+    wait_for_layout(list);
     // Wonder, second on screen, onto Work, first on screen; Home is hidden.
     let carried = picker.rows.choice_at(1).unwrap();
     assert!(picker.move_row(carried, 0));
