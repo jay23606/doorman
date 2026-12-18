@@ -6,6 +6,16 @@
 # A yanked release would only warn: its author withdrew it, most often for
 # a bad bug, and cargo goes on using one the lock file already names.
 yanked = "deny"
+# Each advisory left out below says why. One that no longer matches anything
+# fails, so an exception does not outlive its reason.
+unused-ignored-advisory = "deny"
+ignore = [
+    # A bug in the SQLite that libsqlite3-sys can build from its own copy.
+    # Doorman does not ask for that (`bundled`): it links the system's
+    # SQLite to read Safari's database. rusqlite 0.41 or later would also
+    # clear it.
+    { id = "RUSTSEC-2026-0459", reason = "about the bundled SQLite, which Doorman does not build" },
+]
 
 [licenses]
 # Most of these crates end up inside the app people download, so each has
