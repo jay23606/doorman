@@ -1,6 +1,7 @@
 # Testing
 
-What checks Doorman, and what to do when a check fails.
+What checks Doorman, and what to do when a check fails. How to build it
+and send a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
 cargo test                       # unit, property, integration and latency
