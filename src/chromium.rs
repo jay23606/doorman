@@ -7,8 +7,11 @@ use crate::{
 };
 use std::{fs, path::Path};
 
-#[cfg_attr(target_os = "linux", path = "chromium/linux.rs")]
-#[cfg_attr(target_os = "macos", path = "chromium/macos.rs")]
+#[cfg(target_os = "linux")]
+#[path = "chromium/linux.rs"]
+mod platform;
+#[cfg(target_os = "macos")]
+#[path = "chromium/macos.rs"]
 mod platform;
 
 pub use platform::BROWSERS;

@@ -9,8 +9,11 @@ pub mod initial;
 pub mod launch;
 pub mod local_time;
 pub mod order;
-#[cfg_attr(target_os = "linux", path = "platform/linux.rs")]
-#[cfg_attr(target_os = "macos", path = "platform/macos.rs")]
+#[cfg(target_os = "linux")]
+#[path = "platform/linux.rs"]
+mod platform;
+#[cfg(target_os = "macos")]
+#[path = "platform/macos.rs"]
 mod platform;
 pub mod rules;
 #[cfg(target_os = "macos")]
