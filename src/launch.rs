@@ -47,8 +47,14 @@ fn command(target: &Target, url: &str) -> Command {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// A program every system has, which exits at once whatever it is given.
+    #[cfg(unix)]
+    pub(crate) const PROGRAM_THAT_EXITS: &str = "/usr/bin/true";
+    #[cfg(windows)]
+    pub(crate) const PROGRAM_THAT_EXITS: &str = "whoami.exe";
 
     #[test]
     fn lets_only_web_links_and_files_through() {
@@ -66,7 +72,7 @@ mod tests {
 
     #[test]
     fn reports_a_program_it_cannot_start() {
-        assert!(open(&run("/usr/bin/true"), "https://x.y").is_ok());
+        assert!(open(&run(PROGRAM_THAT_EXITS), "https://x.y").is_ok());
         assert!(open(&run("/nonexistent/browser"), "https://x.y").is_err());
     }
 

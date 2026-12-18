@@ -1,5 +1,5 @@
 use super::*;
-use crate::choice::Target;
+use crate::{choice::Target, launch::tests::PROGRAM_THAT_EXITS};
 use std::path::PathBuf;
 
 const MONDAY_NOON: Moment = Moment {
@@ -153,7 +153,7 @@ fn opens_with_the_first_rule_that_matches() {
         {"browser":"Brave"},{"browser":"Brave","profile":"Broken"}]"#;
     let rows = [
         brave(Some("Broken"), "/nonexistent/browser"),
-        brave(None, "/usr/bin/true"),
+        brave(None, PROGRAM_THAT_EXITS),
     ];
     assert!(opens("first", json, &rows));
 }
@@ -164,7 +164,7 @@ fn passes_over_a_rule_for_text_the_link_lacks() {
         {"url":"X.Y","browser":"Brave"}]"#;
     let rows = [
         brave(Some("Broken"), "/nonexistent/browser"),
-        brave(None, "/usr/bin/true"),
+        brave(None, PROGRAM_THAT_EXITS),
     ];
     assert!(opens("url", json, &rows));
 }
@@ -172,15 +172,15 @@ fn passes_over_a_rule_for_text_the_link_lacks() {
 #[test]
 fn asks_when_the_matching_rule_names_a_row_that_is_gone() {
     let json = r#"[{"browser":"Brave","profile":"Gone"},{"browser":"Brave"}]"#;
-    assert!(!opens("gone", json, &[brave(None, "/usr/bin/true")]));
+    assert!(!opens("gone", json, &[brave(None, PROGRAM_THAT_EXITS)]));
 }
 
 #[test]
 fn asks_when_two_rows_share_the_names_the_rule_gives() {
     // Case does not tell them apart either.
     let rows = [
-        brave(Some("Work"), "/usr/bin/true"),
-        brave(Some("WORK"), "/usr/bin/true"),
+        brave(Some("Work"), PROGRAM_THAT_EXITS),
+        brave(Some("WORK"), PROGRAM_THAT_EXITS),
     ];
     let json = r#"[{"browser":"Brave","profile":"Work"}]"#;
     assert!(!opens("twins", json, &rows));
@@ -194,7 +194,7 @@ fn asks_when_the_browser_cannot_be_launched() {
 
 #[test]
 fn asks_without_a_rules_file_or_with_a_bad_one() {
-    let rows = [brave(None, "/usr/bin/true")];
+    let rows = [brave(None, PROGRAM_THAT_EXITS)];
     assert!(!opens("bad", r#"[{"browser":"Brave"},{}]"#, &rows));
     let missing = Path::new("/nonexistent/rules.json");
     assert!(read(missing).is_empty());
