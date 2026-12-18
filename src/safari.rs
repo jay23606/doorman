@@ -214,11 +214,14 @@ mod tests {
     fn shows_each_profile_symbol_and_the_untitled_one_on_the_default_profile() {
         let profiles = [("", "person.fill"), ("Music", "guitars.fill")];
         let profiles = profiles.map(|(t, s)| (t.into(), Some(s.into()))).into();
-        let picture = |index, item| profile_choice(index, item, None, &profiles).picture;
+        // The default profile is the first in the menu.
+        let menu = ["New Personal Window", "New Music Window", "New Side Window"];
+        let choices = choices_for(Some(&menu.map(String::from)), &profiles);
+        let pictures: Vec<_> = choices.into_iter().map(|c| c.picture).collect();
         let symbol = |name: &str| Some(Picture::Symbol(name.into()));
-        assert_eq!(picture(1, "New Personal Window"), symbol("person.fill"));
-        assert_eq!(picture(2, "New Music Window"), symbol("guitars.fill"));
-        assert_eq!(picture(3, "New Side Project Window"), None);
+        let private = Some(Picture::Initial(None));
+        let expected = [symbol("person.fill"), symbol("guitars.fill"), None, private];
+        assert_eq!(pictures, expected);
     }
 
     #[test]
