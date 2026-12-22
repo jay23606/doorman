@@ -1,13 +1,23 @@
 #!/bin/sh
-# Add this commit's allocation counts to allocations.csv on the measurements
-# branch, which holds nothing else, and push it. The argument is a file of
-# lines from scripts/count-allocations.sh. CI runs this on main.
+# Add this commit's counts to KIND.csv on the measurements branch, which
+# holds nothing else, and push it. CI runs this on main.
+#
+# Usage: scripts/record-counts.sh KIND FILE
+# KIND is allocations or instructions, and FILE has lines from
+# scripts/count-KIND.sh.
 set -eu
-counts=$(realpath "$1")
+kind=$1
+counts=$(realpath "$2")
+case "$kind" in
+allocations) units=times,bytes ;;
+instructions) units=instructions ;;
+*) echo "no kind of count is called $kind" >&2; exit 1 ;;
+esac
 cd "$(dirname "$0")/.."
 commit=$(git rev-parse HEAD)
 date=$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)
 tree=$(mktemp -d)
+file="$tree/$kind.csv"
 trap 'git worktree remove --force "$tree"' EXIT
 git worktree add --quiet --detach "$tree"
 
@@ -20,20 +30,20 @@ take_latest() {
     else
         git -C "$tree" checkout --quiet --orphan first-measurement
         git -C "$tree" rm -rfq .
-        echo "date,commit,system,step,times,bytes" >"$tree/allocations.csv"
     fi
+    [ -f "$file" ] || echo "date,commit,system,step,$units" >"$file"
 }
 
 # Two merges close together both push; the one that loses starts over.
 for _ in 1 2 3 4 5; do
     take_latest
-    if grep -q ",$commit," "$tree/allocations.csv"; then
+    if grep -q ",$commit," "$file"; then
         echo "already recorded"
         exit 0
     fi
-    sed "s/^/$date,$commit,/" "$counts" >>"$tree/allocations.csv"
-    git -C "$tree" add allocations.csv
-    git -C "$tree" commit --quiet -m "Count allocations at $commit"
+    sed "s/^/$date,$commit,/" "$counts" >>"$file"
+    git -C "$tree" add "$kind.csv"
+    git -C "$tree" commit --quiet -m "Count $kind at $commit"
     git -C "$tree" push --quiet origin HEAD:refs/heads/measurements && exit 0
 done
 echo "could not push the counts" >&2

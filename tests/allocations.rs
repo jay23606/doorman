@@ -6,11 +6,11 @@
 mod chrome;
 mod counting;
 mod scratch;
+mod steps;
 
 use counting::{Asked, asked_by};
-use doorman::rules::open_by_rule;
 use scratch::Scratch;
-use std::{fs, hint::black_box};
+use std::hint::black_box;
 
 // About a fifth over what they took on 2026-12-22, 1,513 times for 125,221
 // bytes and 950 for 101,237: room for another platform, a longer path to the
@@ -27,20 +27,17 @@ const PROFILES_BUDGET: Asked = Asked {
 #[test]
 fn looking_for_a_rule_stays_within_its_budget() {
     let scratch = Scratch::new("allocations-rules");
-    let file = scratch.0.join("rules.json");
-    let rule = r#"{"url":"nowhere.test","hours":"09:00-18:00","browser":"Chrome"}"#;
-    fs::write(&file, format!("[{}]", vec![rule; 100].join(","))).unwrap();
-    let look = || assert!(!open_by_rule(&file, "https://example.com", None, &[]));
-    assert_within(RULES_BUDGET, asked_by(look), "looking through 100 rules");
+    let file = steps::write_rules(&scratch);
+    let asked = asked_by(|| steps::look_for_a_rule(&file));
+    assert_within(RULES_BUDGET, asked, steps::RULES);
 }
 
 #[test]
 fn finding_the_profiles_stays_within_its_budget() {
     let scratch = Scratch::new("allocations-profiles");
-    scratch.install_chrome();
-    scratch.write_local_state(&local_state(20));
-    let find = || assert_eq!(scratch.choices().len(), 22);
-    assert_within(PROFILES_BUDGET, asked_by(find), "finding 20 profiles");
+    steps::install_profiles(&scratch);
+    let asked = asked_by(|| steps::find_the_profiles(&scratch));
+    assert_within(PROFILES_BUDGET, asked, steps::PROFILES);
 }
 
 /// A counter that missed some would keep every budget.
@@ -66,19 +63,4 @@ fn assert_within(budget: Asked, asked: Asked, step: &str) {
         asked.times <= budget.times && asked.bytes <= budget.bytes,
         "{step} took {asked}, budget {budget}"
     );
-}
-
-/// What Chrome keeps about `count` profiles, each with an account photo.
-fn local_state(count: usize) -> String {
-    let profile = |n| {
-        format!(
-            r#""Profile {n}":{{"name":"Person {n}","use_gaia_picture":true,
-            "gaia_picture_file_name":"Google Profile Picture.png",
-            "avatar_icon":"chrome://theme/IDR_PROFILE_AVATAR_29",
-            "default_avatar_fill_color":-16747854}}"#
-        )
-    };
-    let profiles: Vec<_> = (1..=count).map(profile).collect();
-    let profiles = profiles.join(",");
-    format!(r#"{{"profile":{{"last_used":"Profile 1","info_cache":{{{profiles}}}}}}}"#)
 }
