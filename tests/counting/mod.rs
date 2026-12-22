@@ -4,6 +4,7 @@
 use std::{
     alloc::{GlobalAlloc, Layout, System},
     cell::Cell,
+    fmt,
 };
 
 /// How many times memory was asked for, and how much in all. Memory given
@@ -12,6 +13,12 @@ use std::{
 pub struct Asked {
     pub times: usize,
     pub bytes: usize,
+}
+
+impl fmt::Display for Asked {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        write!(f, "{} times, {} bytes", self.times, self.bytes)
+    }
 }
 
 thread_local! {
