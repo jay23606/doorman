@@ -1,50 +1,14 @@
 //! Chrome-family discovery against real folders: a fake folder of installed
 //! browsers and a fake app data folder, laid out the way each platform does.
 
+mod chrome;
 mod scratch;
 
-use doorman::{
-    choice::{Choice, Picture, Target},
-    chromium,
-};
+use doorman::choice::{Choice, Picture, Target};
 use scratch::Scratch;
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
-
-#[cfg(target_os = "macos")]
-const CHROME: [&str; 2] = [
-    "Applications/Google Chrome.app",
-    "Application Support/Google/Chrome",
-];
-#[cfg(target_os = "linux")]
-const CHROME: [&str; 2] = ["bin/google-chrome-stable", "config/google-chrome"];
-#[cfg(target_os = "windows")]
-const CHROME: [&str; 2] = [
-    r"Program Files\Google\Chrome\Application\chrome.exe",
-    r"Local\Google\Chrome\User Data",
-];
+use std::{fs, path::PathBuf};
 
 impl Scratch {
-    fn install_chrome(&self) -> PathBuf {
-        self.install(CHROME[0])
-    }
-
-    /// An empty file at `program`, standing for a browser.
-    fn install(&self, program: &str) -> PathBuf {
-        let app = self.0.join(program);
-        fs::create_dir_all(app.parent().unwrap()).unwrap();
-        fs::write(&app, b"").unwrap();
-        app
-    }
-
-    fn write_local_state(&self, json: &str) {
-        let dir = self.data_dir();
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("Local State"), json).unwrap();
-    }
-
     fn add_photo(&self, profile_dir: &str) -> PathBuf {
         let photo = self.data_dir().join(profile_dir);
         fs::create_dir_all(&photo).unwrap();
@@ -58,20 +22,6 @@ impl Scratch {
         fs::create_dir_all(&avatars).unwrap();
         fs::write(avatars.join(file), b"png").unwrap();
         avatars.join(file)
-    }
-
-    fn data_dir(&self) -> PathBuf {
-        self.0.join(CHROME[1])
-    }
-
-    /// The folder of programs and the app data folder Chrome is under.
-    fn roots(&self) -> [PathBuf; 2] {
-        CHROME.map(|path| self.0.join(Path::new(path).iter().next().unwrap()))
-    }
-
-    fn choices(&self) -> Vec<Choice> {
-        let [app, data] = self.roots();
-        chromium::choices(chromium::BROWSERS, &app, &data)
     }
 }
 
@@ -173,6 +123,8 @@ fn shows_a_built_in_avatar_once_chrome_has_downloaded_it() {
 #[cfg(target_os = "windows")]
 #[test]
 fn takes_each_browser_from_the_first_folder_that_has_it() {
+    use doorman::chromium;
+    use std::path::Path;
     let scratch = Scratch::new("first-folder");
     let app = scratch.install_chrome();
     let [programs, data] = scratch.roots();
