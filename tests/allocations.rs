@@ -60,10 +60,11 @@ fn counts_each_time_memory_is_asked_for() {
 }
 
 fn assert_within(budget: Asked, asked: Asked, step: &str) {
-    println!("{step}: {asked:?}");
+    // scripts/count-allocations.sh reads this line.
+    println!("{step}: {asked}");
     assert!(
         asked.times <= budget.times && asked.bytes <= budget.bytes,
-        "{step} took {asked:?}, budget {budget:?}"
+        "{step} took {asked}, budget {budget}"
     );
 }
 
