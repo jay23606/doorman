@@ -1,4 +1,4 @@
-#!/usr/bin/env python3 -I
+#!/usr/bin/env -S python3 -I
 """Compare allocation counts with those of the last release, and fail when a
 step asks for memory over 5% more often, or for over 5% more of it.
 
