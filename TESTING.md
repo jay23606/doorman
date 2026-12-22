@@ -35,6 +35,24 @@ takes keyboard focus for a moment. Move any `rules.json` away first: a
 matching rule skips the panel, and the bench waits for it. CI does not run
 it.
 
+## Allocations
+
+`tests/allocations.rs` counts how often looking for a rule and finding
+Chrome's profiles ask for memory, and for how much, and fails past a
+budget. A clock gives another time on every run, so the latency budgets
+have to be loose; the count stays the same, so these sit about a fifth over
+it. Parsing `Local State` again for each profile makes over six times as
+many requests and fails here, yet passes the latency budget. CI runs it on
+the three systems.
+
+When it fails, look for work the change repeats for each rule or profile:
+a copy, a parse, a text folded again. If the work is needed, raise the
+budget in the same commit and say what it buys. Lower it after a saving, or
+the saving can be lost again unnoticed. Time spent without asking for
+memory, such as reading files or waiting for Safari, does not show here.
+
+`cargo test --test allocations -- --nocapture` prints the counts.
+
 ## Property tests
 
 The tests in `properties` modules state what holds for any input, such as
