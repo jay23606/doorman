@@ -1,0 +1,69 @@
+//! An allocator that passes everything on to the system's and counts what
+//! each thread asks for.
+
+use std::{
+    alloc::{GlobalAlloc, Layout, System},
+    cell::Cell,
+};
+
+/// How many times memory was asked for, and how much in all. Memory given
+/// back is not taken off: this is work done, not memory held.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Asked {
+    pub times: usize,
+    pub bytes: usize,
+}
+
+thread_local! {
+    // By thread, so tests running side by side do not count each other's.
+    // `const` and without a destructor, so using it never allocates.
+    static ASKED: Cell<Asked> = const { Cell::new(Asked { times: 0, bytes: 0 }) };
+}
+
+/// What `step` asks for on this thread. Threads it starts are not counted.
+pub fn asked_by(step: impl FnOnce()) -> Asked {
+    let before = ASKED.get();
+    step();
+    let after = ASKED.get();
+    Asked {
+        times: after.times - before.times,
+        bytes: after.bytes - before.bytes,
+    }
+}
+
+fn count(bytes: usize) {
+    let Asked { times, bytes: sum } = ASKED.get();
+    ASKED.set(Asked {
+        times: times + 1,
+        bytes: sum + bytes,
+    });
+}
+
+struct Counting;
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
+
+// SAFETY: every call goes to the system's allocator with what came in, and
+// counting neither allocates nor panics.
+unsafe impl GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
+        count(layout.size());
+        unsafe { System.alloc(layout) }
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
+        count(layout.size());
+        unsafe { System.alloc_zeroed(layout) }
+    }
+
+    /// Growing counts as asking anew for the whole: it may copy it all.
+    unsafe fn realloc(&self, old: *mut u8, layout: Layout, size: usize) -> *mut u8 {
+        count(size);
+        unsafe { System.realloc(old, layout, size) }
+    }
+
+    unsafe fn dealloc(&self, old: *mut u8, layout: Layout) {
+        unsafe { System.dealloc(old, layout) }
+    }
+}

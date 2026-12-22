@@ -11,7 +11,8 @@ additional_cargo_args = ["--locked"]
 # macOS, writes Safari's profile menu to the real Application Support. A
 # mutant could write nonsense there. latency is left out because a run of
 # many builds at once slows it down, and a budget it then misses would
-# count as catching the mutant.
+# count as catching the mutant. allocations is left out because a mutant
+# that only costs more memory would hide that no test checks what it does.
 additional_cargo_test_args = [
     "--lib",
     "--bins",
