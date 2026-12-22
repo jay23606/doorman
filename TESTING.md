@@ -53,6 +53,27 @@ memory, such as reading files or waiting for Safari, does not show here.
 
 `cargo test --test allocations -- --nocapture` prints the counts.
 
+A budget cannot see a slow creep below it, so CI also compares the counts
+with the last release and fails when a step asks over 5% more often, or
+for over 5% more memory. It counts the release again each time, with
+today's tests and compiler, so a new Rust version changes both sides. The
+release stays put as changes are merged: small rises add up until they
+show. To run it here:
+
+```sh
+scripts/count-allocations.sh v0.3.0 > target/before.csv
+scripts/count-allocations.sh > target/now.csv
+scripts/compare-allocations.py v0.3.0 target/before.csv target/now.csv
+```
+
+If the rise is worth it, add a line to `tests/allocations-accepted.csv`
+with the release, the step as the table names it, how many more times and
+bytes to let through, and why. Lines for older releases no longer count.
+
+Each merge to `main` adds its counts to `allocations.csv` on the
+`measurements` branch, to see where a step has been heading:
+`git fetch origin measurements && git show FETCH_HEAD:allocations.csv`.
+
 ## Property tests
 
 The tests in `properties` modules state what holds for any input, such as
