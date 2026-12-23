@@ -22,10 +22,15 @@ jobs:
       matrix:
         os: [macos-26, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # A job takes about two minutes, and no healthy one has taken seven. The
+    # default lets one whose downloads crawl hold a pull request for six hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev weston
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libgtk-4-dev weston
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy, llvm-tools-preview
@@ -33,10 +38,11 @@ jobs:
       - uses: taiki-e/install-action@cargo-llvm-cov
       - run: scripts/release-notes.sh 0.1.0
       - run: cargo fmt --check
-      # Fails when Cargo.toml has moved on without Cargo.lock. Cargo would
-      # otherwise pick versions afresh, and test ones the lock file lacks.
-      - run: cargo fetch --locked
-      - run: cargo clippy --all-targets -- -D warnings
+      # --locked fails when Cargo.toml has moved on without Cargo.lock. Cargo
+      # would otherwise pick versions afresh, and test ones the lock file
+      # lacks. It goes on the first command to need the dependencies: a fetch
+      # of its own unpacks every system's crates on each of them.
+      - run: cargo clippy --locked --all-targets -- -D warnings
       # Runs the tests, and fails when a line goes untested.
       - run: scripts/coverage.sh
       # A first launch would wait on a prompt nobody on CI can answer.
