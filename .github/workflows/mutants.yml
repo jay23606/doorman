@@ -2,13 +2,21 @@ name: Mutants
 
 # Mutation testing, as scripts/mutants.sh describes. A pull request has
 # only the lines it changes mutated, which takes minutes. Run by hand, it
-# mutates everything.
+# mutates everything. On main it mutates nothing, and builds what pull
+# requests then start from.
 on:
+  push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  # Pinned: a new release of cargo-mutants can mutate in new ways and fail
+  # a pull request that changed nothing about its tests.
+  MUTANTS_VERSION: 27.1.0
 
 # Git Bash on Windows, which runs scripts/mutants.sh as the others do.
 defaults:
@@ -23,8 +31,6 @@ jobs:
       matrix:
         os: [macos-26, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      CARGO_MUTANTS_JOBS: 2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,24 +38,50 @@ jobs:
           # fetches its parents, the base it merged onto among them.
           fetch-depth: 2
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev weston
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-      # Pinned: a new release can mutate in new ways and fail a pull
-      # request that changed nothing about its tests.
-      - uses: taiki-e/install-action@v2
+        uses: ./.github/actions/apt-install
         with:
-          tool: cargo-mutants@27.1.0
+          packages: libgtk-4-dev weston
+      - uses: dtolnay/rust-toolchain@stable
+      # Keyed by the version too, for the cargo-mutants that macOS builds
+      # below and this keeps: another version starts a cache of its own.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: cargo-mutants-${{ env.MUTANTS_VERSION }}
+      - if: runner.os != 'macOS'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@${{ env.MUTANTS_VERSION }}
+      # Built here for macOS, as its release is for Intel alone. Started
+      # from an Intel program, the linker and the tools that find the SDK
+      # run as Intel ones too, and Rosetta translates them first: three
+      # minutes on every run, where building this takes a minute and a half
+      # once.
+      - if: runner.os == 'macOS'
+        run: cargo install --locked cargo-mutants@"$MUTANTS_VERSION"
+      # A cache saved by a pull request is found by that one alone, and one
+      # saved on main by them all. So main builds the tests, the way
+      # cargo-mutants does before its first mutant, for the cache to keep.
+      - if: github.event_name == 'push'
+        run: cargo test --no-run --locked
       # The changes in the tree being tested: the merge commit against its
       # first parent. The base branch's tip can move on after that commit
       # is made, and a rerun tests the same commit.
+      #
+      # In place, where cargo finds the dependencies the cache kept.
+      # cargo-mutants otherwise works in a copy of the tree, and builds them
+      # all again there on every run. In place it tries one mutant at a time.
       - if: github.event_name == 'pull_request'
         run: |
           git diff HEAD^1 HEAD > changes.diff
-          scripts/mutants.sh --in-diff changes.diff
-      - if: github.event_name != 'pull_request'
+          scripts/mutants.sh --in-place --in-diff changes.diff
+      # Every mutant: enough of them for a second job to be worth the build
+      # from nothing that it starts with.
+      - if: github.event_name == 'workflow_dispatch'
+        env:
+          CARGO_MUTANTS_JOBS: 2
         run: scripts/mutants.sh
-      - if: always()
+      # No mutants, so no results, on main.
+      - if: always() && github.event_name != 'push'
         uses: actions/upload-artifact@v4
         with:
           name: mutants-${{ runner.os }}
