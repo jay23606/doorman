@@ -54,3 +54,7 @@ jobs:
       - run: cargo test --release --test latency -- --nocapture
       # Fails when a picked browser takes too long to ask for the page.
       - run: cargo test --release --test open_latency -- --ignored --nocapture
+      # Fails when a start hangs before its picker is up. One start in a
+      # hundred did, so this takes hundreds: see TESTING.md.
+      - if: runner.os == 'Linux'
+        run: scripts/start-under-load.sh

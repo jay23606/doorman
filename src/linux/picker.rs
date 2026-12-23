@@ -3,7 +3,7 @@
 //! managers where focus follows the mouse would drop the link.
 
 use super::{
-    drag,
+    drag, input_method,
     keys::{self, Command},
     rows::Rows,
     views,
@@ -34,6 +34,8 @@ pub fn show(
     choices: Vec<Choice>,
     on_finish: impl Fn() + 'static,
 ) -> Rc<Picker> {
+    // Before a row looks for its icon.
+    input_method::start();
     let picker = Rc::new(Picker::new(app, url, choices, Box::new(on_finish)));
     listen_to_search(&picker);
     listen_to_rows(&picker);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Fixed
+
+- Linux: the picker could fail to appear, with IBus and without GVfs.
+
 ## 0.3.0 - 2026-12-18
 
 ### Added
