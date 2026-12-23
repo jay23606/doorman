@@ -12,8 +12,8 @@ use counting::{Asked, asked_by};
 use scratch::Scratch;
 use std::hint::black_box;
 
-// About a fifth over what they took on 2026-12-22, 1,513 times for 125,221
-// bytes and 950 for 101,237: room for another platform, a longer path to the
+// About a fifth over what they took on 2026-12-23, 1,513 times for 125,221
+// bytes and 950 for 102,792: room for another platform, a longer path to the
 // scratch folder or a new standard library, not for more work per item.
 const RULES_BUDGET: Asked = Asked {
     times: 1_800,
