@@ -80,9 +80,12 @@ do not: the bytes and the instructions follow the length of the temp
 folder's path, the instructions by up to 2% for one character, and the
 folder a build is in moves the instructions by up to 0.1%. So the release
 is counted again each time, on the same machine, with today's tests and
-compiler, and a new Rust version changes both sides. When today's tests do
-not build against the release, or a step fails its own check there, CI
-warns and that system compares nothing until the next release.
+compiler, and a new Rust version changes both sides. What cargo builds of
+the release itself and its dependencies is the same each time, so CI
+keeps it between runs, for one compiler and in the same folder, and
+builds only today's tests against it. When today's tests do not build
+against the release, or a step fails its own check there, CI warns and
+that system compares nothing until the next release.
 
 The release stays put as changes are merged: small rises add up until they
 show. Neither count sees time spent reading files, waiting or starting a

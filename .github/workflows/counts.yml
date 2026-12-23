@@ -32,16 +32,27 @@ jobs:
         with:
           packages: libgtk-4-dev valgrind
       - uses: dtolnay/rust-toolchain@stable
+        id: toolchain
       - uses: Swatinem/rust-cache@v2
       - name: Find the last release
+        id: release
         run: |
           mkdir -p counts/now counts/before
           git describe --tags --abbrev=0 --match 'v*' > counts/release
+          echo "name=$(cat counts/release)" >> "$GITHUB_OUTPUT"
       - name: Count allocations
         run: scripts/count-allocations.sh > counts/now/allocations.csv
       - name: Count instructions
         if: runner.os == 'Linux'
         run: scripts/count-instructions.sh > counts/now/instructions.csv
+      # What cargo builds of the release is the same on every run: its code
+      # and dependencies, in the same folder. It is kept for each compiler.
+      # Today's tests are still built against it, and the counting is done
+      # here each time, as the counts follow the machine.
+      - uses: actions/cache@v6
+        with:
+          path: target/counts/${{ steps.release.outputs.name }}/target
+          key: release-build-${{ runner.os }}-${{ runner.arch }}-${{ steps.release.outputs.name }}-${{ steps.toolchain.outputs.cachekey }}
       # A release too old for the tests to build against, or to pass their
       # own checks, leaves no counts to compare with, which must not stop the
       # change that made it so.
