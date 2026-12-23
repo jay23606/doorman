@@ -59,8 +59,10 @@ jobs:
           path: counts
 
   # Fails when a step takes over 5% more memory, or 2% more instructions,
-  # than in the last release.
+  # than in the last release. Also when a system could not be counted, as
+  # when GitHub finds no runner for it: the others are still compared.
   compare:
+    if: ${{ !cancelled() }}
     needs: count
     runs-on: ubuntu-latest
     steps:
@@ -74,7 +76,7 @@ jobs:
         run: |
           cat counts/*/before/allocations.csv > before.csv
           cat counts/*/now/allocations.csv > now.csv
-          scripts/compare-counts.py allocations "$(cat counts/counts-Linux/release)" \
+          scripts/compare-counts.py allocations "$(sort -u counts/*/release)" \
             before.csv now.csv | tee "$GITHUB_STEP_SUMMARY"
       # Also after the step above fails, to show both at once.
       - name: Compare instructions
@@ -84,9 +86,11 @@ jobs:
           ../../scripts/compare-counts.py instructions "$(cat release)" \
             before/instructions.csv now/instructions.csv | tee "$GITHUB_STEP_SUMMARY"
 
-  # Also after a rise that compare refuses: the history has to show it.
+  # Also after a rise that compare refuses, and for the systems that were
+  # counted when another was not: the history has to show the commit. The
+  # missing system is added when its job is run again.
   record:
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     needs: count
     runs-on: ubuntu-latest
     permissions:
@@ -104,5 +108,7 @@ jobs:
         run: |
           cat counts/*/now/allocations.csv > now.csv
           scripts/record-counts.sh allocations now.csv
+      # Also when no allocations were recorded, as the two files are apart.
       - name: Record instructions
+        if: ${{ !cancelled() }}
         run: scripts/record-counts.sh instructions counts/counts-Linux/now/instructions.csv
