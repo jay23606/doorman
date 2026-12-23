@@ -23,8 +23,6 @@ jobs:
       matrix:
         os: [macos-26, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
-    env:
-      CARGO_MUTANTS_JOBS: 2
     steps:
       - uses: actions/checkout@v4
         with:
@@ -45,11 +43,19 @@ jobs:
       # The changes in the tree being tested: the merge commit against its
       # first parent. The base branch's tip can move on after that commit
       # is made, and a rerun tests the same commit.
+      #
+      # In place, where cargo finds the dependencies the cache kept.
+      # cargo-mutants otherwise works in a copy of the tree, and builds them
+      # all again there on every run. In place it tries one mutant at a time.
       - if: github.event_name == 'pull_request'
         run: |
           git diff HEAD^1 HEAD > changes.diff
-          scripts/mutants.sh --in-diff changes.diff
+          scripts/mutants.sh --in-place --in-diff changes.diff
+      # Every mutant: enough of them for a second job to be worth the build
+      # from nothing that it starts with.
       - if: github.event_name != 'pull_request'
+        env:
+          CARGO_MUTANTS_JOBS: 2
         run: scripts/mutants.sh
       - if: always()
         uses: actions/upload-artifact@v4
