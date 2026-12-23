@@ -1,0 +1,22 @@
+//! Looking for a rule that opens a link, in a file of 100 that do not.
+
+use crate::scratch::Scratch;
+use doorman::rules::open_by_rule;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
+
+pub const RULES: &str = "looking through 100 rules";
+
+/// A file of 100 rules, none of which holds for the link looked up.
+pub fn write_rules(scratch: &Scratch) -> PathBuf {
+    let file = scratch.0.join("rules.json");
+    let rule = r#"{"url":"nowhere.test","hours":"09:00-18:00","browser":"Chrome"}"#;
+    fs::write(&file, format!("[{}]", vec![rule; 100].join(","))).unwrap();
+    file
+}
+
+pub fn look_for_a_rule(file: &Path) {
+    assert!(!open_by_rule(file, "https://example.com", None, &[]));
+}
