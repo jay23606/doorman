@@ -10,18 +10,32 @@ mod steps;
 
 use counting::{Asked, asked_by};
 use scratch::Scratch;
-use std::hint::black_box;
+use std::{fmt, hint::black_box, ops::RangeInclusive};
 
-// About a fifth over what they took on 2026-12-23, 1,513 times for 125,221
-// bytes and 970 for 105,983: room for another platform, a longer path to the
-// scratch folder or a new standard library, not for more work per item.
-const RULES_BUDGET: Asked = Asked {
-    times: 1_800,
-    bytes: 150_000,
+/// How often a step may ask for memory, and for how much. More is a step
+/// that does too much; less is one that no longer does its work.
+struct Budget {
+    times: RangeInclusive<usize>,
+    bytes: RangeInclusive<usize>,
+}
+
+// What the steps took on macOS on 2026-12-23: 1,513 times for 125,221 bytes,
+// and 970 for 105,983. Linux and Windows take that for the rules, give or
+// take a request, and up to a tenth less to find the profiles.
+//
+// The most is about a fifth over that: room for a longer path to the scratch
+// folder or a new standard library, not for more work per item. The least is
+// about a tenth under what the lowest of the three systems takes. A step
+// that asks for less no longer does its work, as when the parser refuses the
+// made-up rules and 709 requests are left, or it was made cheaper and its
+// budget has to follow.
+static RULES_BUDGET: Budget = Budget {
+    times: 1_350..=1_800,
+    bytes: 112_000..=150_000,
 };
-const PROFILES_BUDGET: Asked = Asked {
-    times: 1_150,
-    bytes: 122_000,
+static PROFILES_BUDGET: Budget = Budget {
+    times: 780..=1_150,
+    bytes: 72_000..=122_000,
 };
 
 /// Every step is counted before any count is printed or judged, so the lines
@@ -31,8 +45,8 @@ const PROFILES_BUDGET: Asked = Asked {
 #[test]
 fn each_step_stays_within_its_budget() {
     let counted = [
-        (steps::RULES, asked_for_a_rule(), RULES_BUDGET),
-        (steps::PROFILES, asked_for_the_profiles(), PROFILES_BUDGET),
+        (steps::RULES, asked_for_a_rule(), &RULES_BUDGET),
+        (steps::PROFILES, asked_for_the_profiles(), &PROFILES_BUDGET),
     ];
     for (step, asked, _) in counted {
         println!("{step}: {asked}");
@@ -85,9 +99,23 @@ fn keeps_counting_when_the_bytes_no_longer_add_up() {
     assert_eq!(asked_by(ask_for_too_much).times, 3);
 }
 
-fn assert_within(budget: Asked, asked: Asked, step: &str) {
+fn assert_within(budget: &Budget, asked: Asked, step: &str) {
+    let Budget { times, bytes } = budget;
     assert!(
-        asked.times <= budget.times && asked.bytes <= budget.bytes,
-        "{step} took {asked}, budget {budget}"
+        asked.times <= *times.end() && asked.bytes <= *bytes.end(),
+        "{step} took {asked}, over its budget of {budget}"
     );
+    assert!(
+        asked.times >= *times.start() && asked.bytes >= *bytes.start(),
+        "{step} took {asked}, under its budget of {budget}: it no longer does \
+         its work, or it got cheaper and the budget has to follow"
+    );
+}
+
+impl fmt::Display for Budget {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        let (times, bytes) = (&self.times, &self.bytes);
+        write!(f, "{} to {} times, ", times.start(), times.end())?;
+        write!(f, "{} to {} bytes", bytes.start(), bytes.end())
+    }
 }
