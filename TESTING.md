@@ -7,6 +7,8 @@ and send a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 cargo test                       # unit, property, integration, latency, memory
 scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
 scripts/mutants.sh               # fails on unchecked code; cargo-mutants
+# Linux only
+scripts/start-under-load.sh      # fails when a start hangs; weston, gdbus
 # macOS only
 scripts/bundle-macos.sh && scripts/bench-launch.py
 ```
@@ -34,6 +36,40 @@ median passes `--budget-ms`, 300 by default. Each run pops the panel up and
 takes keyboard focus for a moment. Move any `rules.json` away first: a
 matching rule skips the panel, and the bench waits for it. CI does not run
 it.
+
+## Starts that hang
+
+`scripts/start-under-load.sh` starts the app 600 times on Linux, four at
+once and with a loop spinning on every processor, and fails when a start
+does not have its picker up within half a minute. CI runs it, in about
+40 seconds.
+
+A start hangs when two threads each wait for what the other holds, and
+whether they do depends on how they happen to be scheduled. One start,
+or one test, passes nearly every time, so a test cannot check this. The
+load stretches the moment in which it goes wrong, and the number of
+starts does the rest: before `src/linux/input_method.rs`, 1 to 4 starts
+in a hundred hung this way on CI, and none in hundreds on a quiet
+machine. 600 starts let a hang that one in a hundred has slip through
+one run in 400.
+
+Each start is `scripts/picker-comes-up.sh`: it starts the app with a
+link, then starts it again with another. The second start hands its link
+to the first and leaves, which it can only do once the first has shown
+its picker and listens again.
+
+When it fails, it has named the starts that hung. To see where one is
+stuck, start the app under the same load until one hangs and print every
+thread's stack: `sudo gdb -p <pid> -batch -ex 'thread apply all bt'`. Two
+threads that wait for each other show there, one in
+`g_once_init_enter` and one in a lock, with what each was doing below.
+A hang of this kind also shows as tests that time out under
+`scripts/mutants.sh`: the picker's tests build the same window.
+
+It only finds a hang the machine it runs on can have. The one it was
+written for takes IBus as the input method, no GVfs and a theme built
+into GTK. CI has all three; a desktop with GVfs never hangs this way,
+and neither does this check there.
 
 ## Allocations
 
