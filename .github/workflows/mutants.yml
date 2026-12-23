@@ -32,7 +32,9 @@ jobs:
           # fetches its parents, the base it merged onto among them.
           fetch-depth: 2
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev weston
+        uses: ./.github/actions/apt-install
+        with:
+          packages: libgtk-4-dev weston
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       # Pinned: a new release can mutate in new ways and fail a pull
