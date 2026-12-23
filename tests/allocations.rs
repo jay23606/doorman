@@ -57,6 +57,20 @@ fn counts_each_time_memory_is_asked_for() {
     assert_eq!(asked_by(resize), expected);
 }
 
+/// A request the system refuses is counted too, and three of the largest
+/// there is add up to more than a count can hold. The sum wraps: a panic
+/// inside the allocator is not allowed.
+#[test]
+fn keeps_counting_when_the_bytes_no_longer_add_up() {
+    let ask_for_too_much = || {
+        for _ in 0..3 {
+            let refused = Vec::<u8>::new().try_reserve_exact(isize::MAX as usize);
+            assert!(black_box(refused).is_err());
+        }
+    };
+    assert_eq!(asked_by(ask_for_too_much).times, 3);
+}
+
 fn assert_within(budget: Asked, asked: Asked, step: &str) {
     // scripts/count-allocations.sh reads this line.
     println!("{step}: {asked}");
