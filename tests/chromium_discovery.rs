@@ -9,14 +9,6 @@ use scratch::Scratch;
 use std::{fs, path::PathBuf};
 
 impl Scratch {
-    fn add_photo(&self, profile_dir: &str) -> PathBuf {
-        let photo = self.data_dir().join(profile_dir);
-        fs::create_dir_all(&photo).unwrap();
-        let photo = photo.join("Google Profile Picture.png");
-        fs::write(&photo, b"png").unwrap();
-        photo
-    }
-
     fn add_avatar(&self, file: &str) -> PathBuf {
         let avatars = self.data_dir().join("Avatars");
         fs::create_dir_all(&avatars).unwrap();
