@@ -22,6 +22,9 @@ jobs:
       matrix:
         os: [macos-26, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # Two minutes at the most so far. Left alone, a job that is stuck stays
+    # so for six hours, and the pull request with it.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,6 +82,7 @@ jobs:
     if: ${{ !cancelled() }}
     needs: count
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -107,6 +111,7 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'push' }}
     needs: count
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: write
     steps:
