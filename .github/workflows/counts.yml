@@ -40,8 +40,9 @@ jobs:
       - name: Count instructions
         if: runner.os == 'Linux'
         run: scripts/count-instructions.sh > counts/now/instructions.csv
-      # A release too old for the tests to build against leaves no counts to
-      # compare with, which must not stop the change that made it so.
+      # A release too old for the tests to build against, or to pass their
+      # own checks, leaves no counts to compare with, which must not stop the
+      # change that made it so.
       - name: Count the release's allocations
         run: |
           release=$(cat counts/release)
