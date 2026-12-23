@@ -1,0 +1,55 @@
+name: Install with apt
+description: >-
+  Installs packages with apt and keeps what it downloads from one run to the
+  next, so the mirror is only asked for what changed since. That mirror can
+  crawl: on 2026-12-23 it took an hour over what takes it twelve seconds.
+
+inputs:
+  packages:
+    description: The packages, on one line with a space between them.
+    required: true
+
+runs:
+  using: composite
+  steps:
+    # Each Ubuntu release and list of packages keeps downloads of its own.
+    - id: key
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+      run: |
+        . /etc/os-release
+        echo "prefix=debs-$VERSION_ID-${PACKAGES// /_}-" >> "$GITHUB_OUTPUT"
+    # Nothing is saved under the bare prefix, so this takes the newest
+    # downloads whose key starts with it.
+    - id: kept
+      uses: actions/cache/restore@v6
+      with:
+        # Outside the home folder, where the user apt downloads as may not
+        # be let in.
+        path: /var/tmp/debs/*.deb
+        key: ${{ steps.key.outputs.prefix }}
+        restore-keys: ${{ steps.key.outputs.prefix }}
+    - id: install
+      shell: bash
+      env:
+        PACKAGES: ${{ inputs.packages }}
+        PREFIX: ${{ steps.key.outputs.prefix }}
+      run: |
+        read -ra wanted <<< "$PACKAGES"
+        folder=(-o Dir::Cache::archives=/var/tmp/debs)
+        mkdir -p /var/tmp/debs
+        sudo apt-get update
+        # Takes from the folder what is already there, and fetches the rest.
+        sudo apt-get install -y "${folder[@]}" "${wanted[@]}"
+        # Drops what the mirror has replaced since, or the folder only grows.
+        sudo apt-get autoclean "${folder[@]}"
+        # The downloads are named after the files among them, so the same
+        # ones are not saved twice.
+        sum=$(printf '%s\n' /var/tmp/debs/*.deb | sha256sum | cut -c1-16)
+        echo "key=$PREFIX$sum" >> "$GITHUB_OUTPUT"
+    - if: steps.install.outputs.key != steps.kept.outputs.cache-matched-key
+      uses: actions/cache/save@v6
+      with:
+        path: /var/tmp/debs/*.deb
+        key: ${{ steps.install.outputs.key }}
