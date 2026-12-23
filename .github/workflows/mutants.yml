@@ -13,6 +13,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # Pinned: a new release of cargo-mutants can mutate in new ways and fail
+  # a pull request that changed nothing about its tests.
+  MUTANTS_VERSION: 27.1.0
+
 # Git Bash on Windows, which runs scripts/mutants.sh as the others do.
 defaults:
   run:
@@ -37,12 +42,22 @@ jobs:
         with:
           packages: libgtk-4-dev weston
       - uses: dtolnay/rust-toolchain@stable
+      # Keyed by the version too, for the cargo-mutants that macOS builds
+      # below and this keeps: another version starts a cache of its own.
       - uses: Swatinem/rust-cache@v2
-      # Pinned: a new release can mutate in new ways and fail a pull
-      # request that changed nothing about its tests.
-      - uses: taiki-e/install-action@v2
         with:
-          tool: cargo-mutants@27.1.0
+          key: cargo-mutants-${{ env.MUTANTS_VERSION }}
+      - if: runner.os != 'macOS'
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants@${{ env.MUTANTS_VERSION }}
+      # Built here for macOS, as its release is for Intel alone. Started
+      # from an Intel program, the linker and the tools that find the SDK
+      # run as Intel ones too, and Rosetta translates them first: three
+      # minutes on every run, where building this takes a minute and a half
+      # once.
+      - if: runner.os == 'macOS'
+        run: cargo install --locked cargo-mutants@"$MUTANTS_VERSION"
       # A cache saved by a pull request is found by that one alone, and one
       # saved on main by them all. So main builds the tests, the way
       # cargo-mutants does before its first mutant, for the cache to keep.
