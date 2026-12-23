@@ -43,17 +43,18 @@ fn finding_the_profiles_stays_within_its_budget() {
 /// A counter that missed some would keep every budget.
 #[test]
 fn counts_each_time_memory_is_asked_for() {
-    let grow = || {
+    let resize = || {
         let mut bytes: Vec<u8> = black_box(Vec::with_capacity(100));
         bytes.reserve_exact(300);
+        bytes.shrink_to(10);
         drop(black_box(bytes));
         drop(black_box(vec![0u8; 50]));
     };
     let expected = Asked {
-        times: 3,
-        bytes: 100 + 300 + 50,
+        times: 4,
+        bytes: 100 + 300 + 10 + 50,
     };
-    assert_eq!(asked_by(grow), expected);
+    assert_eq!(asked_by(resize), expected);
 }
 
 fn assert_within(budget: Asked, asked: Asked, step: &str) {

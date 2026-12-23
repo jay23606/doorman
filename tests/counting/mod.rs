@@ -64,7 +64,8 @@ unsafe impl GlobalAlloc for Counting {
         unsafe { System.alloc_zeroed(layout) }
     }
 
-    /// Growing counts as asking anew for the whole: it may copy it all.
+    /// Another size, larger or smaller, counts as asking anew for the whole
+    /// of it: the memory may be copied either way.
     unsafe fn realloc(&self, old: *mut u8, layout: Layout, size: usize) -> *mut u8 {
         count(size);
         unsafe { System.realloc(old, layout, size) }
