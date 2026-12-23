@@ -5,8 +5,9 @@ too much more than it did: over 5% more requests for memory or bytes, or over
 
 Usage: scripts/compare-counts.py KIND RELEASE BEFORE.csv NOW.csv
 KIND is allocations or instructions, and both files are lines of
-scripts/count-KIND.sh. RELEASE, such as v0.3.0, says which lines of
-tests/counts-accepted.csv apply. Prints a Markdown table.
+scripts/count-KIND.sh, counted with the same compiler. RELEASE, such as
+v0.3.0, says which lines of tests/counts-accepted.csv apply. Prints a
+Markdown table.
 
 The release stays put while changes are merged, so small rises add up until
 they show. Against the latest main each would pass on its own.
@@ -23,9 +24,11 @@ KINDS = {"allocations": (["times", "bytes"], 5), "instructions": (["instructions
 def main():
     kind, release, before_file, now_file = sys.argv[1:]
     units, margin = KINDS[kind]
-    before, now = counts(before_file), counts(now_file)
+    (before, built_before), (now, built_now) = counts(before_file), counts(now_file)
     if not now:
         sys.exit("nothing was counted")
+    if not built_alike(built_before, built_now):
+        sys.exit(f"{release} was counted with another compiler: count both again")
     accepted = accepted_since(release, units, ACCEPTED)
     print(f"| System | Step | {release} | Now | |\n|---|---|---|---|---|")
     risen = []
@@ -38,9 +41,29 @@ def main():
 
 
 def counts(file):
-    """The numbers counted for each (system, step)."""
+    """The numbers counted for each (system, step), and the compiler each
+    system counted them with."""
+    numbers, compilers = {}, {}
     with open(file, newline="") as lines:
-        return {(s, step): [int(n) for n in found] for s, step, *found in csv.reader(lines)}
+        for system, step, *found, compiler in csv.reader(lines):
+            numbers[system, step] = [int(n) for n in found]
+            compilers[system] = compiler
+    return numbers, compilers
+
+
+def built_alike(before, now):
+    """Whether each system counted the release with the compiler it counts
+    with now. Another compiler arranges the same code differently, which
+    would be read as a change in the code.
+
+    >>> built_alike({"Linux": "1.99.1"}, {"Linux": "1.99.1", "macOS": "1.99.1"})
+    True
+    >>> built_alike({"Linux": "1.98.0"}, {"Linux": "1.99.1"})
+    False
+    >>> built_alike({}, {"Linux": "1.99.1"})
+    True
+    """
+    return before.items() <= now.items()
 
 
 def accepted_since(release, units, file):

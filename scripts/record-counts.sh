@@ -13,6 +13,7 @@ allocations) units=times,bytes ;;
 instructions) units=instructions ;;
 *) echo "no kind of count is called $kind" >&2; exit 1 ;;
 esac
+header="date,commit,system,step,$units,compiler"
 cd "$(dirname "$0")/.."
 commit=$(git rev-parse HEAD)
 date=$(TZ=UTC git log -1 --date=format-local:%Y-%m-%dT%H:%M:%SZ --format=%cd)
@@ -31,7 +32,11 @@ take_latest() {
         git -C "$tree" checkout --quiet --orphan first-measurement
         git -C "$tree" rm -rfq .
     fi
-    [ -f "$file" ] || echo "date,commit,system,step,$units" >"$file"
+    [ -f "$file" ] || echo "$header" >"$file"
+    # A file begun before a column was added gets today's header. Its older
+    # lines stay as they are, without that column.
+    sed "1s/^date,.*/$header/" "$file" >"$file.new"
+    mv "$file.new" "$file"
 }
 
 # Two merges close together both push; the one that loses starts over.
