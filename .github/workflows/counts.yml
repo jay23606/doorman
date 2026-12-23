@@ -31,19 +31,25 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev valgrind
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      - run: |
+      - name: Find the last release
+        run: |
           mkdir -p counts/now counts/before
           git describe --tags --abbrev=0 --match 'v*' > counts/release
-      - run: scripts/count-allocations.sh > counts/now/allocations.csv
-      - if: runner.os == 'Linux'
+      - name: Count allocations
+        run: scripts/count-allocations.sh > counts/now/allocations.csv
+      - name: Count instructions
+        if: runner.os == 'Linux'
         run: scripts/count-instructions.sh > counts/now/instructions.csv
-      # A release too old for the tests to build against leaves no counts to
-      # compare with, which must not stop the change that made it so.
-      - run: |
+      # A release too old for the tests to build against, or to pass their
+      # own checks, leaves no counts to compare with, which must not stop the
+      # change that made it so.
+      - name: Count the release's allocations
+        run: |
           release=$(cat counts/release)
           scripts/count-allocations.sh "$release" > counts/before/allocations.csv ||
             echo "::warning::could not count $release, so no allocations are compared"
-      - if: runner.os == 'Linux'
+      - name: Count the release's instructions
+        if: runner.os == 'Linux'
         run: |
           release=$(cat counts/release)
           scripts/count-instructions.sh "$release" > counts/before/instructions.csv ||
@@ -54,8 +60,10 @@ jobs:
           path: counts
 
   # Fails when a step takes over 5% more memory, or 2% more instructions,
-  # than in the last release.
+  # than in the last release. Also when a system could not be counted, as
+  # when GitHub finds no runner for it: the others are still compared.
   compare:
+    if: ${{ !cancelled() }}
     needs: count
     runs-on: ubuntu-latest
     steps:
@@ -63,22 +71,27 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: counts
-      - run: python3 -B -m doctest scripts/compare-counts.py
-      - run: |
+      - name: Check the comparison itself
+        run: python3 -B -m doctest scripts/compare-counts.py
+      - name: Compare allocations
+        run: |
           cat counts/*/before/allocations.csv > before.csv
           cat counts/*/now/allocations.csv > now.csv
-          scripts/compare-counts.py allocations "$(cat counts/counts-Linux/release)" \
+          scripts/compare-counts.py allocations "$(sort -u counts/*/release)" \
             before.csv now.csv | tee "$GITHUB_STEP_SUMMARY"
       # Also after the step above fails, to show both at once.
-      - if: ${{ !cancelled() }}
+      - name: Compare instructions
+        if: ${{ !cancelled() }}
         run: |
           cd counts/counts-Linux
           ../../scripts/compare-counts.py instructions "$(cat release)" \
             before/instructions.csv now/instructions.csv | tee "$GITHUB_STEP_SUMMARY"
 
-  # Also after a rise that compare refuses: the history has to show it.
+  # Also after a rise that compare refuses, and for the systems that were
+  # counted when another was not: the history has to show the commit. The
+  # missing system is added when its job is run again.
   record:
-    if: github.event_name == 'push'
+    if: ${{ !cancelled() && github.event_name == 'push' }}
     needs: count
     runs-on: ubuntu-latest
     permissions:
@@ -88,10 +101,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           path: counts
-      - run: |
+      - name: Commit as the Actions bot
+        run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-      - run: |
+      - name: Record allocations
+        run: |
           cat counts/*/now/allocations.csv > now.csv
           scripts/record-counts.sh allocations now.csv
-      - run: scripts/record-counts.sh instructions counts/counts-Linux/now/instructions.csv
+      # Also when no allocations were recorded, as the two files are apart.
+      - name: Record instructions
+        if: ${{ !cancelled() }}
+        run: scripts/record-counts.sh instructions counts/counts-Linux/now/instructions.csv

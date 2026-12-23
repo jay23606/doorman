@@ -1,5 +1,5 @@
-//! A Chromium-family profile as the browser's `Local State` file describes
-//! it, and the picture that stands for it.
+//! A Chromium-family browser's `Local State` file, a profile as it describes
+//! one, and the picture that stands for it.
 
 use crate::{choice::Picture, chromium_avatar::avatar_file};
 use serde_json::Value;
@@ -19,31 +19,39 @@ pub struct Profile {
     pub color: Option<u32>,
 }
 
-/// The profiles in a `Local State` document, or only the default profile
-/// when it lists none, or is missing or unreadable: the browser opens that
-/// one then.
-pub fn profiles(local_state: &str) -> Vec<Profile> {
-    let json: Value = serde_json::from_str(local_state).unwrap_or_default();
-    let cache = json["profile"]["info_cache"]
-        .as_object()
-        .into_iter()
-        .flatten();
-    let found: Vec<_> = cache
-        .map(|(dir, info)| Profile::from_info(dir, info))
-        .collect();
-    if found.is_empty() {
-        return vec![Profile::from_info("Default", &Value::Null)];
-    }
-    found
-}
+/// A browser's `Local State` document, read once for all that is asked of
+/// it. Text that is not one, as when the file is missing or unreadable, is
+/// taken for a document that says nothing.
+pub struct LocalState(Value);
 
-/// The folder of the profile used last, or of the first one when `Local
-/// State` names none that is still there: naming another would create it.
-pub fn last_used_dir<'a>(local_state: &str, profiles: &'a [Profile]) -> &'a str {
-    let json: Value = serde_json::from_str(local_state).unwrap_or_default();
-    let last = json["profile"]["last_used"].as_str();
-    let used = profiles.iter().find(|p| Some(p.dir.as_str()) == last);
-    used.or(profiles.first()).map_or("Default", |p| &p.dir)
+impl LocalState {
+    pub fn parse(text: &str) -> Self {
+        Self(serde_json::from_str(text).unwrap_or_default())
+    }
+
+    /// The profiles it lists, or only the default profile when it lists
+    /// none: the browser opens that one then.
+    pub fn profiles(&self) -> Vec<Profile> {
+        let cache = self.0["profile"]["info_cache"]
+            .as_object()
+            .into_iter()
+            .flatten();
+        let found: Vec<_> = cache
+            .map(|(dir, info)| Profile::from_info(dir, info))
+            .collect();
+        if found.is_empty() {
+            return vec![Profile::from_info("Default", &Value::Null)];
+        }
+        found
+    }
+
+    /// The folder of the profile used last, or of the first one when it
+    /// names none that is still there: naming another would create it.
+    pub fn last_used_dir<'a>(&self, profiles: &'a [Profile]) -> &'a str {
+        let last = self.0["profile"]["last_used"].as_str();
+        let used = profiles.iter().find(|p| Some(p.dir.as_str()) == last);
+        used.or(profiles.first()).map_or("Default", |p| &p.dir)
+    }
 }
 
 impl Profile {
@@ -88,6 +96,9 @@ impl Profile {
 }
 
 #[cfg(test)]
+mod properties;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -99,6 +110,14 @@ mod tests {
             avatar_file: None,
             color: None,
         }
+    }
+
+    fn profiles(local_state: &str) -> Vec<Profile> {
+        LocalState::parse(local_state).profiles()
+    }
+
+    fn last_used_dir<'a>(local_state: &str, profiles: &'a [Profile]) -> &'a str {
+        LocalState::parse(local_state).last_used_dir(profiles)
     }
 
     #[test]
@@ -152,52 +171,5 @@ mod tests {
         assert_eq!(profiles(""), [profile("Default", "Default")]);
         let empty = r#"{"profile":{"info_cache":{}}}"#;
         assert_eq!(profiles(empty), [profile("Default", "Default")]);
-    }
-
-    /// What holds for any `Local State`, which Chrome may be writing as
-    /// Doorman reads it.
-    mod properties {
-        use super::*;
-        use proptest::prelude::*;
-        use serde_json::json;
-
-        fn folder() -> impl Strategy<Value = String> {
-            "(Default|Profile [0-9])"
-        }
-
-        fn info() -> impl Strategy<Value = Value> {
-            let (name, color) = (
-                prop::option::of("\\PC{0,6}"),
-                prop::option::of(any::<i64>()),
-            );
-            (name, color, any::<bool>()).prop_map(|(name, color, photo)| {
-                let file = "Google Profile Picture.png";
-                json!({"name": name, "default_avatar_fill_color": color,
-                    "use_gaia_picture": photo, "gaia_picture_file_name": file})
-            })
-        }
-
-        /// As Chrome writes it, with any profiles in it, maybe none.
-        fn local_state() -> impl Strategy<Value = String> {
-            let cache = prop::collection::btree_map(folder(), info(), 0..4);
-            (cache, prop::option::of(folder())).prop_map(|(cache, last)| {
-                json!({"profile": {"info_cache": cache, "last_used": last}}).to_string()
-            })
-        }
-
-        proptest! {
-            #[test]
-            fn reads_any_text_without_panicking(text in "\\PC*") {
-                last_used_dir(&text, &profiles(&text));
-            }
-
-            #[test]
-            fn always_finds_a_profile_and_one_of_them_was_used_last(text in local_state()) {
-                let found = profiles(&text);
-                prop_assert!(!found.is_empty(), "no profile in {}", text);
-                let last = last_used_dir(&text, &found);
-                prop_assert!(found.iter().any(|profile| profile.dir == last), "{last}");
-            }
-        }
     }
 }

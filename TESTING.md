@@ -4,7 +4,7 @@ What checks Doorman, and what to do when a check fails. How to build it
 and send a change is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ```sh
-cargo test                       # unit, property, integration and latency
+cargo test                       # unit, property, integration, latency, memory
 scripts/coverage.sh              # fails on untested lines; cargo-llvm-cov
 scripts/mutants.sh               # fails on unchecked code; cargo-mutants
 # macOS only
@@ -38,18 +38,30 @@ it.
 ## Allocations
 
 `tests/allocations.rs` counts how often looking for a rule and finding
-Chrome's profiles ask for memory, and for how much, and fails past a
+Chrome's profiles ask for memory, and for how much, and fails outside a
 budget. A clock gives another time on every run, so the latency budgets
-have to be loose; the count stays the same, so these sit about a fifth over
-it. Parsing `Local State` again for each profile makes over six times as
-many requests and fails here, yet passes the latency budget. CI runs it on
-the three systems.
+have to be loose; the count stays the same, so the most a step may ask for
+sits about a fifth over it. Parsing `Local State` again for each profile
+makes over six times as many requests and fails here, yet passes the
+latency budget. CI runs it on the three systems.
 
-When it fails, look for work the change repeats for each rule or profile:
-a copy, a parse, a text folded again. If the work is needed, raise the
-budget in the same commit and say what it buys. Lower it after a saving, or
-the saving can be lost again unnoticed. Time spent without asking for
-memory, such as reading files or waiting for Safari, does not show here.
+When a step asks for too much, look for work the change repeats for each
+rule or profile: a copy, a parse, a text folded again. If the work is
+needed, raise the budget in the same commit and say what it buys.
+
+A budget has a least too, about a tenth under what the step takes. A step
+that asks for less either no longer does its work, as when the parser
+stops taking the made-up rules and none is looked at, or got cheaper. Fix
+the made-up files in `tests/steps/`, or lower both ends of the budget in
+the same commit: left where it was, it lets the saving be lost again
+unnoticed.
+
+The requests are the same on any machine of one system. The bytes also
+follow the length of the temp folder's path, 331 for each character when
+finding the profiles on macOS, so a `TMPDIR` over 50 characters longer
+than usual fails the budget with nothing changed. Time spent without
+asking for memory, such as reading files or waiting for Safari, does not
+show here, and neither does memory the system's own libraries ask for.
 
 `cargo test --test allocations -- --nocapture` prints the counts.
 
@@ -63,10 +75,17 @@ the last release:
 - CPU instructions, counted by Callgrind on Linux; over 2% more fails.
   They show slower code that asks for no more memory.
 
-Both come out the same on every run. The release is counted again each
-time, with today's tests and compiler, so a new Rust version changes both
-sides. It stays put as changes are merged: small rises add up until they
-show. Neither sees time spent reading files, waiting or starting a
+On one machine both come out the same on every run. Between machines they
+do not: the bytes and the instructions follow the length of the temp
+folder's path, the instructions by up to 2% for one character, and the
+folder a build is in moves the instructions by up to 0.1%. So the release
+is counted again each time, on the same machine, with today's tests and
+compiler, and a new Rust version changes both sides. When today's tests do
+not build against the release, or a step fails its own check there, CI
+warns and that system compares nothing until the next release.
+
+The release stays put as changes are merged: small rises add up until they
+show. Neither count sees time spent reading files, waiting or starting a
 process. To run it here:
 
 ```sh
@@ -75,9 +94,11 @@ scripts/count-allocations.sh > target/now.csv
 scripts/compare-counts.py allocations v0.3.0 target/before.csv target/now.csv
 ```
 
-For instructions, put `instructions` in place of `allocations`; it needs
-Linux and valgrind. `callgrind_annotate` then shows where they go, from
-the files in `target/callgrind/`.
+Count both with the same compiler: each line ends with its version, and
+the comparison refuses two files that differ in it, such as a `before.csv`
+kept from before an update. For instructions, put `instructions` in place
+of `allocations`; it needs Linux and valgrind. `callgrind_annotate` then
+shows where they go, from the files in `target/callgrind/`.
 
 If a rise is worth it, add a line to `tests/counts-accepted.csv` with the
 release, the step as the table names it, how much more to let through, and
@@ -87,6 +108,9 @@ Each merge to `main` adds its counts to `allocations.csv` and
 `instructions.csv` on the `measurements` branch, to see where a step has
 been heading:
 `git fetch origin measurements && git show FETCH_HEAD:instructions.csv`.
+A line says which compiler it was counted with, as a new one moves the
+counts by itself. A system that could not be counted, as when GitHub finds
+no runner for it, is added when its job is run again.
 
 ## Property tests
 

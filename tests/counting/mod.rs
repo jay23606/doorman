@@ -32,17 +32,20 @@ pub fn asked_by(step: impl FnOnce()) -> Asked {
     let before = ASKED.get();
     step();
     let after = ASKED.get();
+    // The sums wrap, see `count`, and so do their differences.
     Asked {
-        times: after.times - before.times,
-        bytes: after.bytes - before.bytes,
+        times: after.times.wrapping_sub(before.times),
+        bytes: after.bytes.wrapping_sub(before.bytes),
     }
 }
 
 fn count(bytes: usize) {
     let Asked { times, bytes: sum } = ASKED.get();
+    // Wrapping: a sum past the largest number must not panic in here, which
+    // a plain `+` does in a debug build.
     ASKED.set(Asked {
-        times: times + 1,
-        bytes: sum + bytes,
+        times: times.wrapping_add(1),
+        bytes: sum.wrapping_add(bytes),
     });
 }
 
@@ -64,7 +67,8 @@ unsafe impl GlobalAlloc for Counting {
         unsafe { System.alloc_zeroed(layout) }
     }
 
-    /// Growing counts as asking anew for the whole: it may copy it all.
+    /// Another size, larger or smaller, counts as asking anew for the whole
+    /// of it: the memory may be copied either way.
     unsafe fn realloc(&self, old: *mut u8, layout: Layout, size: usize) -> *mut u8 {
         count(size);
         unsafe { System.realloc(old, layout, size) }

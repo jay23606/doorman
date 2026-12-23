@@ -44,6 +44,16 @@ impl Scratch {
         self.0.join(CHROME[1])
     }
 
+    /// The account photo of the profile in `profile_dir`, where Chrome
+    /// keeps it.
+    pub fn add_photo(&self, profile_dir: &str) -> PathBuf {
+        let photo = self.data_dir().join(profile_dir);
+        fs::create_dir_all(&photo).unwrap();
+        let photo = photo.join("Google Profile Picture.png");
+        fs::write(&photo, b"png").unwrap();
+        photo
+    }
+
     /// The folder of programs and the app data folder Chrome is under.
     pub fn roots(&self) -> [PathBuf; 2] {
         CHROME.map(|path| self.0.join(Path::new(path).iter().next().unwrap()))

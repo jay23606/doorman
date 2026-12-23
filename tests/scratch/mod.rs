@@ -6,7 +6,11 @@ pub struct Scratch(pub PathBuf);
 
 impl Scratch {
     pub fn new(test: &str) -> Self {
-        let dir = std::env::temp_dir().join(format!("doorman-{test}-{}", std::process::id()));
+        // The process id at its full width: tests/allocations.rs counts the
+        // bytes asked for, which follow the length of this path, and an id
+        // of four digits or five would give two answers on one machine.
+        let name = format!("doorman-{test}-{:010}", std::process::id());
+        let dir = std::env::temp_dir().join(name);
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).unwrap();
         Self(dir)
