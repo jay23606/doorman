@@ -20,8 +20,8 @@ struct Budget {
 }
 
 // What the steps took on macOS on 2026-12-23: 1,513 times for 125,221 bytes,
-// and 970 for 105,983. Linux and Windows take that for the rules, give or
-// take a request, and up to a tenth less to find the profiles.
+// and 760 for 86,258. Linux and Windows take that for the rules, give or
+// take a request, and up to an eighth less to find the profiles.
 //
 // The most is about a fifth over that: room for a longer path to the scratch
 // folder or a new standard library, not for more work per item. The least is
@@ -34,8 +34,8 @@ static RULES_BUDGET: Budget = Budget {
     bytes: 112_000..=150_000,
 };
 static PROFILES_BUDGET: Budget = Budget {
-    times: 780..=1_150,
-    bytes: 72_000..=122_000,
+    times: 600..=920,
+    bytes: 55_000..=104_000,
 };
 
 /// Every step is counted before any count is printed or judged, so the lines

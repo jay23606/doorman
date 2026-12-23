@@ -3,7 +3,7 @@
 
 use crate::{
     choice::{Choice, Picture},
-    chromium_profile::{Profile, last_used_dir, profiles},
+    chromium_profile::{LocalState, Profile},
 };
 use std::{fs, path::Path};
 
@@ -46,8 +46,10 @@ pub fn choices(browsers: &[Browser], applications: &Path, app_data: &Path) -> Ve
 fn browser_choices(browser: &Browser, app: &str, app_data: &Path) -> Vec<Choice> {
     let data_dir = app_data.join(browser.data_dir);
     let json = fs::read_to_string(data_dir.join("Local State")).unwrap_or_default();
-    let profiles = profiles(&json);
-    let windows = window_choices(browser.name, app, last_used_dir(&json, &profiles));
+    let local_state = LocalState::parse(&json);
+    let profiles = local_state.profiles();
+    let last_used = local_state.last_used_dir(&profiles);
+    let windows = window_choices(browser.name, app, last_used);
     let choice = |p: Profile| profile_choice(browser.name, app, p.picture(&data_dir), p);
     profiles.into_iter().map(choice).chain(windows).collect()
 }

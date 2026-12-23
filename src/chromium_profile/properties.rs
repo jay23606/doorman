@@ -1,7 +1,7 @@
 //! What holds for any `Local State`, which Chrome may be writing as Doorman
 //! reads it.
 
-use super::{last_used_dir, profiles};
+use super::LocalState;
 use proptest::prelude::*;
 use serde_json::{Value, json};
 
@@ -32,14 +32,16 @@ fn local_state() -> impl Strategy<Value = String> {
 proptest! {
     #[test]
     fn reads_any_text_without_panicking(text in "\\PC*") {
-        last_used_dir(&text, &profiles(&text));
+        let read = LocalState::parse(&text);
+        read.last_used_dir(&read.profiles());
     }
 
     #[test]
     fn always_finds_a_profile_and_one_of_them_was_used_last(text in local_state()) {
-        let found = profiles(&text);
+        let read = LocalState::parse(&text);
+        let found = read.profiles();
         prop_assert!(!found.is_empty(), "no profile in {}", text);
-        let last = last_used_dir(&text, &found);
+        let last = read.last_used_dir(&found);
         prop_assert!(found.iter().any(|profile| profile.dir == last), "{last}");
     }
 }
