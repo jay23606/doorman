@@ -39,9 +39,16 @@ runs:
         read -ra wanted <<< "$PACKAGES"
         folder=(-o Dir::Cache::archives=/var/tmp/debs)
         mkdir -p /var/tmp/debs
-        sudo apt-get update
+        # Each step takes seconds of a mirror that is well. One that crawls
+        # is given up on: run again, the job mostly gets a quicker one.
+        apt_within_five_minutes() {
+          sudo timeout 300 apt-get "$@" && return
+          echo "::error::apt-get $1 failed, or was stopped after five minutes"
+          return 1
+        }
+        apt_within_five_minutes update
         # Takes from the folder what is already there, and fetches the rest.
-        sudo apt-get install -y "${folder[@]}" "${wanted[@]}"
+        apt_within_five_minutes install -y "${folder[@]}" "${wanted[@]}"
         # Drops what the mirror has replaced since, or the folder only grows.
         sudo apt-get autoclean "${folder[@]}"
         # The downloads are named after the files among them, so the same

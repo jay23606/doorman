@@ -31,6 +31,10 @@ jobs:
       matrix:
         os: [macos-26, ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
+    # Every mutant takes 26 minutes on macOS, the slowest, and a pull
+    # request as long as the lines it changes. Left alone, a job that is
+    # stuck stays so for six hours.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:

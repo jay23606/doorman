@@ -10,6 +10,9 @@ permissions:
 jobs:
   release:
     runs-on: macos-26
+    # A minute and a half so far, and two for the job below. Left alone,
+    # one that is stuck stays so for six hours.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       # First, so a tag without a changelog section fails before building.
@@ -30,8 +33,11 @@ jobs:
     needs: release
     # An older Ubuntu, so the binary runs on more than the newest distros.
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      # Not through apt-install: a tag's run finds no downloads kept, as
+      # nothing on main installs this on this Ubuntu.
       - run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
