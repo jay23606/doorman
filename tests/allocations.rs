@@ -24,20 +24,34 @@ const PROFILES_BUDGET: Asked = Asked {
     bytes: 122_000,
 };
 
+/// Every step is counted before any count is printed or judged, so the lines
+/// scripts/count-allocations.sh reads come out whole or not at all: a step
+/// that fails its own check leaves none, and a count past its budget is
+/// still printed.
 #[test]
-fn looking_for_a_rule_stays_within_its_budget() {
-    let scratch = Scratch::new("allocations-rules");
-    let file = steps::write_rules(&scratch);
-    let asked = asked_by(|| steps::look_for_a_rule(&file));
-    assert_within(RULES_BUDGET, asked, steps::RULES);
+fn each_step_stays_within_its_budget() {
+    let counted = [
+        (steps::RULES, asked_for_a_rule(), RULES_BUDGET),
+        (steps::PROFILES, asked_for_the_profiles(), PROFILES_BUDGET),
+    ];
+    for (step, asked, _) in counted {
+        println!("{step}: {asked}");
+    }
+    for (step, asked, budget) in counted {
+        assert_within(budget, asked, step);
+    }
 }
 
-#[test]
-fn finding_the_profiles_stays_within_its_budget() {
+fn asked_for_a_rule() -> Asked {
+    let scratch = Scratch::new("allocations-rules");
+    let file = steps::write_rules(&scratch);
+    asked_by(|| steps::look_for_a_rule(&file))
+}
+
+fn asked_for_the_profiles() -> Asked {
     let scratch = Scratch::new("allocations-profiles");
     steps::install_profiles(&scratch);
-    let asked = asked_by(|| steps::find_the_profiles(&scratch));
-    assert_within(PROFILES_BUDGET, asked, steps::PROFILES);
+    asked_by(|| steps::find_the_profiles(&scratch))
 }
 
 /// A counter that missed some would keep every budget.
@@ -72,8 +86,6 @@ fn keeps_counting_when_the_bytes_no_longer_add_up() {
 }
 
 fn assert_within(budget: Asked, asked: Asked, step: &str) {
-    // scripts/count-allocations.sh reads this line.
-    println!("{step}: {asked}");
     assert!(
         asked.times <= budget.times && asked.bytes <= budget.bytes,
         "{step} took {asked}, budget {budget}"

@@ -16,7 +16,8 @@ Linux) system=Linux ;;
 *) system=Windows ;;
 esac
 cargo test --locked --release --test allocations --no-run >&2
-# A count over its budget fails the test but is still a count.
+# A count over its budget fails the test but is still a count. A step that
+# fails its own check prints no line for any step, and nothing is counted.
 output=$(cargo test --locked --release --test allocations -- --nocapture) || true
 # The name of a test, or the dots of quiet output, can come first on a line.
 counts=$(printf '%s\n' "$output" | sed -nE \
