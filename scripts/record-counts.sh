@@ -1,6 +1,8 @@
 #!/bin/sh
 # Add this commit's counts to KIND.csv on the measurements branch, which
-# holds nothing else, and push it. CI runs this on main.
+# holds nothing else, and push it. CI runs this on main. Lines the file
+# already has are left alone, so a system that could not be counted the
+# first time is added when its job is run again.
 #
 # Usage: scripts/record-counts.sh KIND FILE
 # KIND is allocations or instructions, and FILE has lines from
@@ -39,14 +41,20 @@ take_latest() {
     mv "$file.new" "$file"
 }
 
+# This commit's lines, less those of a system and step the file already has.
+missing() {
+    while IFS=, read -r system step rest; do
+        grep -qF ",$commit,$system,$step," "$file" ||
+            echo "$date,$commit,$system,$step,$rest"
+    done <"$counts"
+}
+
 # Two merges close together both push; the one that loses starts over.
 for _ in 1 2 3 4 5; do
     take_latest
-    if grep -q ",$commit," "$file"; then
-        echo "already recorded"
-        exit 0
-    fi
-    sed "s/^/$date,$commit,/" "$counts" >>"$file"
+    new=$(missing)
+    [ -n "$new" ] || { echo "already recorded"; exit 0; }
+    printf '%s\n' "$new" >>"$file"
     git -C "$tree" add "$kind.csv"
     git -C "$tree" commit --quiet -m "Count $kind at $commit"
     git -C "$tree" push --quiet origin HEAD:refs/heads/measurements && exit 0
