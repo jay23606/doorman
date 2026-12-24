@@ -48,10 +48,6 @@ Rules by link text and time are in, and by source app on macOS (see
   link. On Wayland nothing tells it that Alt is held either, so a rule
   cannot be overridden from the keyboard.
 - **Windows:** rules need the app that Windows still lacks; see above.
-- Waiting for each rule's launch on macOS
-  ([issue 22](https://github.com/joaquinromera/doorman/issues/22)): one
-  that starts and then fails shows no panel. Safari's script then opens
-  the link outside the profile; any other loses it.
 - A way to write rules without editing JSON.
 
 ## Fewer permissions
