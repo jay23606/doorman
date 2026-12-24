@@ -1,7 +1,7 @@
 //! The rows on screen: which choice each one opens, and which one is
 //! highlighted for Return.
 
-use super::{empty_list, row};
+use super::{empty_list, row, scrolled_rows};
 use doorman::choice::Choice;
 use gtk::prelude::*;
 use std::{cell::RefCell, collections::HashMap};
@@ -92,10 +92,14 @@ impl Rows {
             .map_or(0, |row| row.index() as usize)
     }
 
+    /// Highlight the row at `position`, or the last, and scroll to it.
     fn highlight(&self, position: usize) {
         let last = self.shown.borrow().len().saturating_sub(1);
         let row = self.list.row_at_index(position.min(last) as i32);
         self.list.select_row(row.as_ref());
+        if let Some(row) = row {
+            scrolled_rows::bring_into_view(&self.list, &row);
+        }
     }
 }
 

@@ -46,13 +46,33 @@ fn shown(test: &str) -> Shown {
     }
 }
 
+/// The controllers of one kind that listen on `widget`.
+fn controllers<T: IsA<glib::Object>>(widget: &impl IsA<gtk::Widget>) -> impl Iterator<Item = T> {
+    let all = widget.observe_controllers();
+    let nth = move |i| all.item(i);
+    (0..).map_while(nth).filter_map(|c| c.downcast::<T>().ok())
+}
+
+/// The middle of the handle of the row at `position`, in the list's own
+/// coordinates.
+fn handle_at(list: &gtk::ListBox, position: i32) -> gtk::graphene::Point {
+    let row = list.row_at_index(position).unwrap().child().unwrap();
+    let handle = row.last_child().unwrap();
+    handle.compute_bounds(list).unwrap().center()
+}
+
+/// What a drag that starts at `at` in the list carries: a choice's index.
+fn grab(list: &gtk::ListBox, at: gtk::graphene::Point) -> glib::Value {
+    let source = controllers::<gtk::DragSource>(list).next().unwrap();
+    let at: [&dyn ToValue; 2] = [&f64::from(at.x()), &f64::from(at.y())];
+    let carried = source.emit_by_name::<Option<gdk::ContentProvider>>("prepare", &at);
+    carried.unwrap().value(glib::Type::U32).unwrap()
+}
+
 /// Press `key` as the window gets it, through the picker's key controller.
 /// Whether the picker took it.
 fn press_in_window(picker: &Picker, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
-    let controllers = picker.window.observe_controllers();
-    let ours = (0..controllers.n_items())
-        .filter_map(|i| controllers.item(i))
-        .filter_map(|c| c.downcast::<gtk::EventController>().ok())
+    let ours = controllers::<gtk::EventController>(&picker.window)
         .find(|c| c.name().as_deref() == Some(KEYS))
         .expect("the window listens to keys");
     let args: [&dyn ToValue; 3] = [&key.into_glib(), &0u32, &modifiers];
@@ -134,28 +154,9 @@ fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
     });
     let list = shown.picker.rows.widget();
     wait_for_layout(list);
-    let controllers = list.observe_controllers();
-    let found = || (0..controllers.n_items()).filter_map(|i| controllers.item(i));
-    let source = found()
-        .find_map(|c| c.downcast::<gtk::DragSource>().ok())
-        .unwrap();
-    let target = found()
-        .find_map(|c| c.downcast::<gtk::DropTarget>().ok())
-        .unwrap();
+    let target = controllers::<gtk::DropTarget>(list).next().unwrap();
     // The drag carries the choice of the row grabbed, by its handle.
-    let row = list.row_at_index(1).unwrap().child().unwrap();
-    let handle = row
-        .last_child()
-        .unwrap()
-        .compute_bounds(list)
-        .unwrap()
-        .center();
-    let at = [
-        &f64::from(handle.x()) as &dyn ToValue,
-        &f64::from(handle.y()),
-    ];
-    let carried = source.emit_by_name::<Option<gdk::ContentProvider>>("prepare", &at);
-    let carried = carried.unwrap().value(glib::Type::U32).unwrap();
+    let carried = grab(list, handle_at(list, 1));
     let drop = |value: &glib::Value| {
         let value = glib::BoxedValue(value.clone());
         target.emit_by_name::<bool>("drop", &[&value, &0f64, &1f64])
@@ -194,3 +195,4 @@ fn a_row_dragged_while_searching_moves_among_all_rows() {
 
 mod empty_list;
 mod failed_row;
+mod many_rows;

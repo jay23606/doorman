@@ -4,12 +4,14 @@ mod app;
 mod avatar;
 mod drag;
 mod empty_list;
+mod finger_drag;
 mod input_method;
 mod keys;
 mod link;
 mod picker;
 mod row;
 mod rows;
+mod scrolled_rows;
 #[cfg(test)]
 mod testing;
 mod views;

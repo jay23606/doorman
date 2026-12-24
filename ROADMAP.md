@@ -23,6 +23,8 @@ Left to do:
   floats, and whether it gets the keyboard when another app opens a link.
 - Try the Snap and Flatpak browsers. Doorman finds them by documented and
   reported paths, and none has been run.
+- Scroll the rows while one is dragged to their edge. With more rows than
+  fit the screen, a row can only be dropped on one that shows.
 - List a Flatpak installed both system-wide and for your user once, not
   twice.
 

@@ -4,6 +4,8 @@
 .link, .subtitle { font-size: 12px; opacity: 0.65; }
 .failure { font-size: 12px; }
 .link { margin: 0 10px; }
+/* A shorter slider than the theme's, or one short line would be stretched. */
+.picker scrollbar slider { min-height: 30px; }
 .choices { background: none; }
 .choices row { border-radius: 14px; }
 .empty { padding: 12px 10px; }
