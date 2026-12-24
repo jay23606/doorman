@@ -89,9 +89,6 @@ fn rules_in(file: &Path) -> Result<Vec<Rule>, String> {
     }
 }
 
-// shortcut: only a program that cannot start counts as failed. One that starts
-// and then fails shows no panel, as nothing listens to `on_exit` yet: Safari's
-// script opens the link outside the profile itself, any other loses it.
 /// Start the program that opens `choice`, which `on_exit` hears the end of.
 /// False when it cannot be started, with why printed.
 fn launched(
