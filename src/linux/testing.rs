@@ -42,14 +42,23 @@ pub fn png(name: &str) -> PathBuf {
     path
 }
 
-/// Run GTK's main loop until `widget` has been laid out. Fails after a few
-/// seconds, rather than wait forever for a widget that is never shown.
+/// Run GTK's main loop until `widget` has been laid out.
 pub fn wait_for_layout(widget: &impl IsA<gtk::Widget>) {
+    let name = widget.type_().name();
+    // Waiting would only make every test that gets here slow to fail.
+    assert!(widget.root().is_some(), "{name} is in no window");
+    wait_until(&format!("{name} is laid out"), || {
+        widget.as_ref().width() > 0
+    });
+}
+
+/// Run GTK's main loop until `done`, which `what` puts in words. Fails after
+/// a few seconds, rather than wait forever for what never happens.
+pub fn wait_until(what: &str, done: impl Fn() -> bool) {
     let deadline = Instant::now() + Duration::from_secs(5);
     let context = glib::MainContext::default();
-    while widget.as_ref().width() == 0 {
-        let name = widget.type_().name();
-        assert!(Instant::now() < deadline, "{name} was never laid out");
+    while !done() {
+        assert!(Instant::now() < deadline, "never happened: {what}");
         if !context.iteration(false) {
             thread::sleep(Duration::from_millis(1));
         }
