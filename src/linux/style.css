@@ -6,6 +6,7 @@
 .link { margin: 0 10px; }
 .choices { background: none; }
 .choices row { border-radius: 14px; }
+.empty { padding: 12px 10px; }
 .choice { min-height: 56px; padding: 0 10px; }
 .title { font-size: 16px; }
 .hint { font-size: 13px; opacity: 0.45; }

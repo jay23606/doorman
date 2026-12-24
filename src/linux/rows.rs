@@ -1,7 +1,7 @@
 //! The rows on screen: which choice each one opens, and which one is
 //! highlighted for Return.
 
-use super::row;
+use super::{empty_list, row};
 use doorman::choice::Choice;
 use gtk::prelude::*;
 use std::{cell::RefCell, collections::HashMap};
@@ -37,8 +37,10 @@ impl Rows {
         self.failures.borrow_mut().insert(choice.id.clone(), reason);
     }
 
-    /// Show the choices matching `query`, the first one highlighted.
+    /// Show the choices matching `query`, the first one highlighted, or why
+    /// there are none.
     pub fn show_matching(&self, choices: &[Choice], query: &str) {
+        // The line of an empty list goes with the rows.
         self.list.remove_all();
         let failures = self.failures.borrow();
         let matching: Vec<_> = (0..choices.len())
@@ -50,6 +52,10 @@ impl Rows {
             let failure = failures.get(&choices[i].id).map(String::as_str);
             let row = row::choice_row(&choices[i], shortcut, failure);
             self.list.append(&row);
+        }
+        if matching.is_empty() {
+            let line = empty_list::explanation(choices);
+            self.list.set_placeholder(Some(&line));
         }
         *self.shown.borrow_mut() = matching;
         self.highlight(0);
