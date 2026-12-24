@@ -2,6 +2,7 @@
 //! a search field and a link that always show.
 
 use gtk::{gdk, prelude::*};
+use std::{cell::Cell, rc::Rc};
 
 /// What the picker leaves free of a screen's height, for the bar or panel a
 /// desktop keeps there. GTK 4 does not say how tall that is.
@@ -49,6 +50,44 @@ fn screen_heights() -> Vec<i32> {
 fn tallest_rows(screens: Vec<i32>, others: i32) -> Option<i32> {
     let lowest = screens.into_iter().min()?;
     Some((lowest - LEFT_FREE - others).max(LEAST))
+}
+
+/// Scroll as little as shows all of `row`, the highlighted one, without
+/// giving it the focus. A row just added has no place in the list yet, so
+/// that waits for its layout.
+pub fn bring_into_view(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
+    if row.height() > 0 {
+        scroll_to(list, row);
+    } else {
+        scroll_once_laid_out(list, row);
+    }
+}
+
+fn scroll_to(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
+    if let Some((adjustment, bounds)) = list.adjustment().zip(row.compute_bounds(list)) {
+        let top = f64::from(bounds.y());
+        adjustment.clamp_page(top, top + f64::from(bounds.height()));
+    }
+}
+
+/// Scroll to `row` right after the next layout, which places it, and before
+/// that frame is drawn, unless another row is highlighted by then.
+fn scroll_once_laid_out(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
+    // A list not on screen yet comes up at its first row.
+    let Some(clock) = list.frame_clock() else {
+        return;
+    };
+    let (list, row) = (list.downgrade(), row.downgrade());
+    let listening = Rc::new(Cell::new(None));
+    let this = listening.clone();
+    let id = clock.connect_layout(move |clock| {
+        this.take().into_iter().for_each(|id| clock.disconnect(id));
+        let row = row.upgrade().filter(|row| row.is_selected());
+        if let Some((list, row)) = list.upgrade().zip(row) {
+            scroll_to(&list, &row);
+        }
+    });
+    listening.set(Some(id));
 }
 
 #[cfg(test)]
