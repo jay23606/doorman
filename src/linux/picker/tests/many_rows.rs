@@ -134,3 +134,26 @@ fn a_row_scrolled_into_view_is_dragged_by_its_handle() {
     assert_eq!(grab(list, handle).get::<u32>(), Ok(28));
     picker.window.close();
 }
+
+// shortcut: GTK 4 can't send a touch from a test, so this checks what the
+// picker does when told of one; that GTK tells it was tried under Broadway.
+#[gtk::test]
+fn the_rows_do_not_follow_a_finger_on_a_handle() {
+    let picker = shown_with(30);
+    let list = picker.rows.widget();
+    let rows = list.ancestor(gtk::ScrolledWindow::static_type());
+    let rows = rows.and_downcast::<gtk::ScrolledWindow>().unwrap();
+    let finger = controllers::<gtk::GestureDrag>(list).next().unwrap();
+    assert!(finger.is_touch_only());
+    assert_eq!(finger.propagation_phase(), gtk::PropagationPhase::Capture);
+    let handle = handle_at(list, 1);
+    let y = f64::from(handle.y());
+    let come_down = |x: f64| finger.emit_by_name::<()>("drag-begin", &[&x, &y]);
+    come_down(f64::from(handle.x()));
+    assert!(!rows.is_kinetic_scrolling(), "on a handle");
+    finger.emit_by_name::<()>("drag-end", &[&0f64, &0f64]);
+    assert!(rows.is_kinetic_scrolling(), "once lifted");
+    come_down(1.0);
+    assert!(rows.is_kinetic_scrolling(), "beside the handle");
+    picker.window.close();
+}

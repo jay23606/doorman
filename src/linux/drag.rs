@@ -1,5 +1,6 @@
 //! Dragging a row by its handle and dropping it on another.
 
+use super::finger_drag;
 use gtk::{gdk, glib, prelude::*};
 
 /// Call `drop` with what `carry` gives for the position of the row dragged,
@@ -12,6 +13,7 @@ pub fn on_row_dropped(
 ) {
     list.add_controller(source(list, carry));
     list.add_controller(target(list, drop));
+    finger_drag::hold_rows_under_handles(list);
 }
 
 fn source(
@@ -42,7 +44,7 @@ fn row_picture(list: &gtk::ListBox, x: f64, y: f64) -> Option<(gtk::WidgetPainta
 }
 
 /// The position of the row whose handle is at `x`, `y`.
-fn grabbed(list: &gtk::ListBox, x: f64, y: f64) -> Option<usize> {
+pub fn grabbed(list: &gtk::ListBox, x: f64, y: f64) -> Option<usize> {
     let picked = list.pick(x, y, gtk::PickFlags::DEFAULT);
     let on_handle = picked.is_some_and(|widget| widget.has_css_class("handle"));
     let row = list.row_at_y(y as i32).filter(|_| on_handle)?;
