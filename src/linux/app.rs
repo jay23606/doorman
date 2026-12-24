@@ -1,39 +1,12 @@
 //! The Linux app: takes the links given to the default browser, opens each
 //! by rule or shows a picker for it, in turn, and quits when none are left.
 
-use super::{link::Link, picker};
-use doorman::{all_choices, choice::Choice, launch};
+use super::{links::Links, picker};
+use doorman::{all_choices, choice::Choice};
 use gtk::{gdk, gio, glib, prelude::*};
-use std::{
-    cell::{Cell, RefCell},
-    collections::VecDeque,
-    ffi::OsString,
-    path::{Path, PathBuf},
-    rc::Rc,
-};
+use std::{ffi::OsString, path::Path, rc::Rc};
 
 const ID: &str = "io.github.joaquinromera.Doorman";
-
-struct Links {
-    waiting: RefCell<VecDeque<Link>>,
-    picking: Cell<bool>,
-    /// The rules that open a link without a picker; tests give their own.
-    rules: PathBuf,
-    /// Finds the rows there are to open a link with; tests give their own.
-    find_choices: fn() -> Vec<Choice>,
-}
-
-impl Links {
-    fn new(rules: PathBuf, find_choices: fn() -> Vec<Choice>) -> Rc<Self> {
-        let (waiting, picking) = Default::default();
-        Rc::new(Self {
-            waiting,
-            picking,
-            rules,
-            find_choices,
-        })
-    }
-}
 
 /// Run the app. A link clicked while a picker is up reaches this same
 /// process, which queues it.
@@ -70,10 +43,8 @@ fn url_of(arg: OsString, cwd: &Path) -> Option<String> {
 /// Queue the links that can be browsed and, unless a picker is up, work
 /// through them.
 fn take_links(app: &gtk::Application, links: &Rc<Links>, urls: impl Iterator<Item = String>) {
-    let browsable = urls.filter(|url| launch::is_browsable(url));
-    let arriving = browsable.map(Link::arriving);
-    links.waiting.borrow_mut().extend(arriving);
-    if !links.picking.get() {
+    links.add(urls);
+    if !links.is_picking() {
         work_through_waiting_links(app, links);
     }
 }
@@ -81,24 +52,12 @@ fn take_links(app: &gtk::Application, links: &Rc<Links>, urls: impl Iterator<Ite
 /// Open the waiting links as the rules say, up to one that needs the picker,
 /// and show it. With none left and no window up, the app quits by itself.
 fn work_through_waiting_links(app: &gtk::Application, links: &Rc<Links>) {
-    // Found once: nothing changes between links opened back to back.
-    let mut found = None;
-    while let Some(link) = next_link(links) {
-        let choices = found.take().unwrap_or_else(links.find_choices);
-        if !link.opened_by_rule(&links.rules, &choices) {
-            return show_picker(app, links, link.url, choices);
-        }
-        found = Some(choices);
+    if let Some((url, choices)) = links.open_up_to_picker() {
+        show_picker(app, links, url, choices);
     }
-    links.picking.set(false);
-}
-
-fn next_link(links: &Links) -> Option<Link> {
-    links.waiting.borrow_mut().pop_front()
 }
 
 fn show_picker(app: &gtk::Application, links: &Rc<Links>, url: String, choices: Vec<Choice>) {
-    links.picking.set(true);
     let (next_app, next_links) = (app.clone(), links.clone());
     let on_finish = move || work_through_waiting_links(&next_app, &next_links);
     picker::show(app, url, choices, on_finish);
@@ -117,7 +76,7 @@ mod tests {
     use super::*;
 
     use crate::linux::testing;
-    use std::{env, fs};
+    use std::{env, fs, path::PathBuf};
 
     /// Links no rule opens, with the rows this machine has.
     fn links() -> Rc<Links> {
@@ -126,12 +85,13 @@ mod tests {
 
     /// Links with a rules file of their own for one test: a rule for
     /// "rule.example", and the row it names, which runs /usr/bin/true.
-    fn links_with_a_rule(test: &str) -> Rc<Links> {
+    fn links_with_a_rule(test: &str) -> (Rc<Links>, PathBuf) {
         let name = format!("doorman-app-{test}-{}.json", std::process::id());
         let file = env::temp_dir().join(name);
         let rule = r#"[{"url":"rule.example","browser":"Chrome","profile":"Work"}]"#;
         fs::write(&file, rule).unwrap();
-        Links::new(file, || vec![testing::choice("Work", None)])
+        let links = Links::new(file.clone(), || vec![testing::choice("Work", None)]);
+        (links, file)
     }
 
     /// Close the pickers one after another, each the only one up. How many
@@ -167,21 +127,21 @@ mod tests {
 
     #[gtk::test]
     fn opens_a_link_by_rule_without_a_picker_and_asks_for_the_next() {
-        let (app, links) = (testing::application(), links_with_a_rule("one"));
+        let (app, (links, rules)) = (testing::application(), links_with_a_rule("one"));
         let urls = ["https://rule.example/a", "https://other.example"];
         take_links(&app, &links, urls.into_iter().map(String::from));
         // The first went to its row; only the second got a picker.
         assert_eq!(close_each_picker(&app), 1);
-        fs::remove_file(&links.rules).unwrap();
+        fs::remove_file(rules).unwrap();
     }
 
     #[gtk::test]
     fn shows_no_picker_when_rules_open_every_link() {
-        let (app, links) = (testing::application(), links_with_a_rule("all"));
+        let (app, (links, rules)) = (testing::application(), links_with_a_rule("all"));
         let urls = ["https://rule.example/a", "https://rule.example/b"];
         take_links(&app, &links, urls.into_iter().map(String::from));
         assert_eq!(close_each_picker(&app), 0);
-        fs::remove_file(&links.rules).unwrap();
+        fs::remove_file(rules).unwrap();
     }
 
     #[gtk::test]

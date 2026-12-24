@@ -8,6 +8,7 @@ mod finger_drag;
 mod input_method;
 mod keys;
 mod link;
+mod links;
 mod picker;
 mod row;
 mod rows;
