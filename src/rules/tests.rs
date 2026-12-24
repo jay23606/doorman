@@ -1,6 +1,9 @@
 use super::*;
-use crate::{choice::Target, launch::tests::PROGRAM_THAT_EXITS};
-use std::path::PathBuf;
+use crate::{
+    choice::Target,
+    launch::tests::{ENDS_WELL, FAILS, HOW_IT_FAILS, PROGRAM_THAT_EXITS, target},
+};
+use std::{path::PathBuf, sync::mpsc};
 
 const MONDAY_NOON: Moment = Moment {
     weekday: 1,
@@ -46,6 +49,24 @@ fn opens(name: &str, json: &str, choices: &[Choice]) -> bool {
     let opened = open_by_rule(&file, LINK, None, choices);
     fs::remove_file(file).unwrap();
     opened
+}
+
+/// What a caller hears of the program a rule starts for a row that opens
+/// links with `opener`, or nothing when the rule cannot start it.
+fn hears(name: &str, opener: Target) -> Option<Result<(), String>> {
+    let file = file(name, r#"[{"browser":"Brave"}]"#);
+    let row = Choice {
+        target: opener,
+        ..brave(None, "")
+    };
+    let (tell, told) = mpsc::channel();
+    let on_exit = move |ended| tell.send(ended).unwrap();
+    let started = open_by_rule_then(&file, LINK, None, &[row], on_exit);
+    fs::remove_file(file).unwrap();
+    // Nothing is told of a program that never started, and never will be.
+    let heard = told.recv().ok();
+    assert_eq!(started, heard.is_some());
+    heard
 }
 
 #[test]
@@ -190,6 +211,18 @@ fn asks_when_two_rows_share_the_names_the_rule_gives() {
 fn asks_when_the_browser_cannot_be_launched() {
     let rows = [brave(None, "/nonexistent/browser")];
     assert!(!opens("failed", r#"[{"browser":"Brave"}]"#, &rows));
+}
+
+#[test]
+fn tells_how_the_browser_a_rule_started_ended() {
+    assert_eq!(hears("well", target(ENDS_WELL)), Some(Ok(())));
+    let why = format!("could not open Brave: {HOW_IT_FAILS}");
+    assert_eq!(hears("badly", target(FAILS)), Some(Err(why)));
+}
+
+#[test]
+fn tells_nothing_of_a_browser_a_rule_cannot_start() {
+    assert_eq!(hears("unstarted", target(&["/nonexistent/browser"])), None);
 }
 
 #[test]
