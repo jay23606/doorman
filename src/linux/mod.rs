@@ -10,6 +10,7 @@ mod link;
 mod picker;
 mod row;
 mod rows;
+mod scrolled_rows;
 #[cfg(test)]
 mod testing;
 mod views;

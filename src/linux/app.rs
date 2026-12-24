@@ -104,7 +104,7 @@ fn show_picker(app: &gtk::Application, links: &Rc<Links>, url: String, choices: 
     picker::show(app, url, choices, on_finish);
 }
 
-fn load_style() {
+pub fn load_style() {
     let style = gtk::CssProvider::new();
     style.load_from_string(include_str!("style.css"));
     let display = gdk::Display::default().expect("GTK starts only with a display");

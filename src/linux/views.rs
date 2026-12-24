@@ -1,6 +1,7 @@
 //! The window of one picker: a search field, the link being opened, a line,
-//! then the rows.
+//! then the rows, which scroll when the screen has no room for them all.
 
+use super::scrolled_rows;
 use gtk::{pango, prelude::*};
 
 const WIDTH: i32 = 600;
@@ -33,7 +34,9 @@ pub fn content(search: &gtk::Entry, url: &str, rows: &gtk::ListBox) -> gtk::Box 
     content.append(search);
     content.append(&link_label(url));
     content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-    content.append(rows);
+    let rows = scrolled_rows::scrolled(rows);
+    content.append(&rows);
+    scrolled_rows::fit_to_screen(&content, &rows);
     content
 }
 
@@ -85,7 +88,8 @@ mod tests {
         let link = children[1].downcast_ref::<gtk::Label>().expect("the link");
         assert_eq!(link.text(), url);
         assert_eq!(link.ellipsize(), pango::EllipsizeMode::Middle);
-        assert_eq!(children[3], rows.upcast::<gtk::Widget>());
+        assert!(children[3].is::<gtk::ScrolledWindow>());
+        assert!(rows.is_ancestor(&children[3]));
     }
 
     #[gtk::test]

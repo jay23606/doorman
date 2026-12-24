@@ -195,3 +195,4 @@ fn a_row_dragged_while_searching_moves_among_all_rows() {
 
 mod empty_list;
 mod failed_row;
+mod many_rows;
