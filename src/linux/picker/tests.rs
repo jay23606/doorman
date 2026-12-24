@@ -138,7 +138,10 @@ fn marked(picker: &Picker) -> Vec<String> {
     let list = picker.rows.widget();
     let rows = (0..).map_while(|i| list.row_at_index(i));
     let texts = rows.map(|row| texts(row.upcast_ref()));
-    let says_why = |text: &String| text.starts_with("Could not open: No such file");
+    // The system words the reason in the language of whoever runs the tests.
+    let reason = fs::read("/nonexistent/browser").unwrap_err();
+    let line = format!("Could not open: {reason}");
+    let says_why = |text: &String| *text == line;
     let failed = texts.filter(|texts| texts.iter().any(says_why));
     failed.map(|texts| texts[0].clone()).collect()
 }
