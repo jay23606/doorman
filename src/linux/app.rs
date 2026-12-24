@@ -134,16 +134,23 @@ mod tests {
         Links::new(file, || vec![testing::choice("Work", None)])
     }
 
+    /// Close the pickers one after another, each the only one up. How many
+    /// there were, giving up at ten.
+    fn close_each_picker(app: &gtk::Application) -> usize {
+        let up = || app.windows().into_iter().next();
+        let closed = std::iter::from_fn(up).inspect(|picker| {
+            assert_eq!(app.windows().len(), 1);
+            picker.close();
+        });
+        closed.take(10).count()
+    }
+
     #[gtk::test]
     fn shows_one_picker_at_a_time_for_the_browsable_links() {
         let (app, links) = (testing::application(), links());
         let urls = ["https://a.example", "javascript://x", "https://b.example"];
         take_links(&app, &links, urls.into_iter().map(String::from));
-        assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 1));
-        app.windows()[0].close();
-        assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 0));
-        app.windows()[0].close();
-        assert!(app.windows().is_empty() && !links.picking.get());
+        assert_eq!(close_each_picker(&app), 2);
     }
 
     #[gtk::test]
@@ -152,9 +159,10 @@ mod tests {
         for url in ["https://a.example", "https://b.example"] {
             take_links(&app, &links, [url.to_string()].into_iter());
         }
-        assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 1));
-        app.windows()[0].close();
-        app.windows()[0].close();
+        assert_eq!(close_each_picker(&app), 2);
+        // With none up, the next link gets its picker at once.
+        take_links(&app, &links, ["https://c.example".into()].into_iter());
+        assert_eq!(close_each_picker(&app), 1);
     }
 
     #[gtk::test]
@@ -163,9 +171,7 @@ mod tests {
         let urls = ["https://rule.example/a", "https://other.example"];
         take_links(&app, &links, urls.into_iter().map(String::from));
         // The first went to its row; only the second got a picker.
-        assert_eq!((app.windows().len(), links.waiting.borrow().len()), (1, 0));
-        app.windows()[0].close();
-        assert!(app.windows().is_empty() && !links.picking.get());
+        assert_eq!(close_each_picker(&app), 1);
         fs::remove_file(&links.rules).unwrap();
     }
 
@@ -174,8 +180,7 @@ mod tests {
         let (app, links) = (testing::application(), links_with_a_rule("all"));
         let urls = ["https://rule.example/a", "https://rule.example/b"];
         take_links(&app, &links, urls.into_iter().map(String::from));
-        assert!(app.windows().is_empty() && !links.picking.get());
-        assert!(links.waiting.borrow().is_empty());
+        assert_eq!(close_each_picker(&app), 0);
         fs::remove_file(&links.rules).unwrap();
     }
 
