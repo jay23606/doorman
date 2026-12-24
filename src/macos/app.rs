@@ -1,8 +1,9 @@
 //! The macOS app: takes the links Launch Services hands to the default
 //! browser, opens each by rule or shows a picker for it, in turn, and quits
-//! when none are left.
+//! when none are left. It stays until the browser of each rule has the link:
+//! one that fails to open it gets the picker after all.
 
-use super::{link::Link, picker::Picker, quit, sender};
+use super::{link::Link, main_thread, picker::Picker, quit, sender};
 use doorman::{choice::Choice, launch, rules::Sender, timing};
 use objc2::{
     DefinedClass, MainThreadMarker, MainThreadOnly, Message, define_class, msg_send, rc::Retained,
@@ -22,6 +23,9 @@ pub struct Links {
     early_choices: RefCell<Option<JoinHandle<Vec<Choice>>>>,
     waiting: RefCell<VecDeque<Link>>,
     picking: Cell<bool>,
+    /// How many links a rule sent to a browser, with no word yet of whether
+    /// they got there.
+    opening: Cell<usize>,
     /// Kept until the app quits, so none is freed while its panel calls it.
     pickers: RefCell<Vec<Retained<Picker>>>,
 }
@@ -104,12 +108,42 @@ impl Delegate {
         while let Some(link) = self.next_link() {
             let choices = found.take().unwrap_or_else(|| self.choices());
             timing::mark("choices found");
-            if !link.opened_by_rule(&choices) {
+            if !self.opened_by_rule(&link, &choices) {
                 return self.show_picker(&link.url, choices);
             }
             found = Some(choices);
         }
-        quit(self.mtm());
+        // One still on its way may need the picker yet: its end quits.
+        if self.ivars().opening.get() == 0 {
+            quit(self.mtm());
+        }
+    }
+
+    /// Open `link` as the rules say, and stay to hear whether its browser
+    /// got it. False when the picker has to ask.
+    fn opened_by_rule(&self, link: &Link, choices: &[Choice]) -> bool {
+        let (delegate, url) = (self.retain(), link.url.clone());
+        let on_end = move |ended| delegate.opening_ended(url, ended);
+        let opened = link.opened_by_rule(choices, main_thread::relay(on_end, self.mtm()));
+        let opening = &self.ivars().opening;
+        opening.set(opening.get() + usize::from(opened));
+        opened
+    }
+
+    /// The program a rule started for `url` has ended. A link it failed to
+    /// hand over gets the picker after all, before those that came later.
+    fn opening_ended(&self, url: String, ended: Result<(), String>) {
+        let links = self.ivars();
+        links.opening.set(links.opening.get() - 1);
+        if let Err(why) = ended {
+            eprintln!("doorman: {why}");
+            let asking = Link::for_the_picker(url);
+            links.waiting.borrow_mut().push_front(asking);
+        }
+        // A picker that is up works through the links when it is done.
+        if !links.picking.get() {
+            self.work_through_waiting_links(quit::when_idle);
+        }
     }
 
     fn next_link(&self) -> Option<Link> {

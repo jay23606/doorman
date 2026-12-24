@@ -13,7 +13,11 @@ use crate::{
 };
 use hours::Hours;
 use row::RowName;
-use std::{fs, io::ErrorKind, path::Path};
+use std::{
+    fs,
+    io::{self, ErrorKind},
+    path::Path,
+};
 
 /// The app a link came from, under every name the system has for it.
 #[derive(Clone, Debug, Default)]
@@ -39,11 +43,26 @@ struct Rule {
 /// no rule matches, it names no single row, or the program that opens the
 /// row could not be started.
 pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[Choice]) -> bool {
+    open_by_rule_then(file, url, sender, choices, |_| ())
+}
+
+/// As `open_by_rule`, and when that is true `on_exit` hears, from another
+/// thread, how the program that opens the row ended: well, or why the link
+/// went nowhere. Only worth asking where that program hands the link to the
+/// browser and ends, as every row's does on macOS. Elsewhere it is the
+/// browser, which ends when it is quit.
+pub fn open_by_rule_then(
+    file: &Path,
+    url: &str,
+    sender: Option<&Sender>,
+    choices: &[Choice],
+    on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
+) -> bool {
     let rules = read(file);
     let first_match = |now| rules.iter().find(|rule| rule.matches(url, sender, now));
     let rule = local_time::now().and_then(first_match);
     let choice = rule.and_then(|rule| row_named(rule, choices));
-    choice.is_some_and(|choice| launched(choice, url))
+    choice.is_some_and(|choice| launched(choice, url, on_exit))
 }
 
 /// The one row in `choices` that `rule` names, or none, with why printed.
@@ -70,16 +89,25 @@ fn rules_in(file: &Path) -> Result<Vec<Rule>, String> {
     }
 }
 
-// shortcut: only a program that cannot start counts as failed. One that starts
-// and then fails shows no panel: Safari's script opens the link outside the
-// profile itself, any other loses it; wait for its exit if that happens in
-// practice.
-fn launched(choice: &Choice, url: &str) -> bool {
-    let opened = launch::open(&choice.target, url);
-    if let Err(error) = &opened {
-        eprintln!("doorman: could not open {}: {error}", choice.title());
+/// Start the program that opens `choice`, which `on_exit` hears the end of.
+/// False when it cannot be started, with why printed.
+fn launched(
+    choice: &Choice,
+    url: &str,
+    on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
+) -> bool {
+    let title = choice.title().to_owned();
+    let say_which = move |error| could_not_open(&title, &error);
+    let on_exit = move |ended: io::Result<()>| on_exit(ended.map_err(say_which));
+    let started = launch::open_then(&choice.target, url, on_exit);
+    if let Err(error) = &started {
+        eprintln!("doorman: {}", could_not_open(choice.title(), error));
     }
-    opened.is_ok()
+    started.is_ok()
+}
+
+fn could_not_open(title: &str, error: &io::Error) -> String {
+    format!("could not open {title}: {error}")
 }
 
 impl Rule {

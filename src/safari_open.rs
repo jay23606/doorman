@@ -15,7 +15,8 @@ on run argv
     try
         openLink(wanted, itemName, windowPrefix, pageAddress)
     on error errorMessage number errorNumber
-        -- Doorman has quit by now, so this is the last chance to show it.
+        -- The last chance to show it: Doorman has quit by now or, under a
+        -- rule, only hears that this script ended well.
         recoverFromFailure(wanted, pageAddress, errorMessage, errorNumber)
     end try
 end run

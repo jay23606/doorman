@@ -184,3 +184,14 @@ build, and on macOS the panel and Safari's menu, as coverage does.
 
 Safari, and whether a window comes forward, have to be checked by hand,
 with your terminal's secure keyboard entry on.
+
+So does the panel that follows a rule whose browser fails to open the
+link: no test reaches the macOS app's own loop. Keep `open` from the app
+and give it a link that a rule sends to a Chrome-family row. The panel has
+to show, with the reason in the terminal:
+
+```sh
+sandbox-exec -p '(version 1) (allow default)
+    (deny process-exec (literal "/usr/bin/open"))' \
+    target/debug/doorman https://example.com
+```

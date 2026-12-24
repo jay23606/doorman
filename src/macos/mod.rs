@@ -5,6 +5,7 @@ mod avatar;
 mod drag;
 mod lifted;
 mod link;
+mod main_thread;
 mod panel;
 mod picker;
 mod quit;

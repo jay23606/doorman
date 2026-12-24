@@ -31,10 +31,12 @@ macOS does not say who sent the link, and never on Linux, where nothing
 says it.
 
 The panel shows as usual when no rule matches, or when the matching rule
-names no row or a name that two rows share (later rules are not tried). On
-macOS, if the browser then fails to open the link, no panel follows: Safari
-opens a profile's link outside the profile and says so, other browsers lose
-it.
+names no row or a name that two rows share (later rules are not tried). It
+also shows, a moment after the click, when the rule's browser cannot be
+opened: its program is gone on Linux, or macOS refuses to open its app, as
+with one that is damaged or being replaced by an update. What goes wrong
+inside Safari stays with Safari: a profile's link then opens outside the
+profile and says so, and a private one only says so.
 
 To get the panel although a rule matches, hold Option on macOS until it
 appears, then let go: while Option is down the panel only takes clicks. On
@@ -42,9 +44,9 @@ Linux hold Alt as you click. Only X11 reports it; on Wayland the rules
 always apply.
 
 Anything wrong in the file, such as an unknown key, turns every rule off.
-To see why, or why a rule found no row and which rows there are to name,
-run the app from a terminal. A matching rule opens the link, and no app
-sent it, so rules with `app` stay out:
+To see why, why a rule found no row and which rows there are to name, or
+how its browser failed, run the app from a terminal. A matching rule opens
+the link, and no app sent it, so rules with `app` stay out:
 
 ```sh
 ~/Applications/Doorman.app/Contents/MacOS/doorman https://example.com  # macOS
