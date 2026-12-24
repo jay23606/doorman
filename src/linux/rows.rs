@@ -34,7 +34,8 @@ impl Rows {
         for (position, &i) in matching.iter().enumerate() {
             // The first nine answer to Ctrl and their number.
             let shortcut = (position < 9).then_some(position + 1);
-            self.list.append(&row::choice_row(&choices[i], shortcut));
+            self.list
+                .append(&row::choice_row(&choices[i], shortcut, None));
         }
         *self.shown.borrow_mut() = matching;
         self.highlight(0);

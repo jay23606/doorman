@@ -2,6 +2,7 @@
 .picker { padding: 18px 12px 12px; }
 .search { font-size: 20px; min-height: 40px; }
 .link, .subtitle { font-size: 12px; opacity: 0.65; }
+.failure { font-size: 12px; }
 .link { margin: 0 10px; }
 .choices { background: none; }
 .choices row { border-radius: 14px; }
