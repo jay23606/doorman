@@ -3,6 +3,7 @@
 mod app;
 mod avatar;
 mod drag;
+mod empty_list;
 mod input_method;
 mod keys;
 mod link;
