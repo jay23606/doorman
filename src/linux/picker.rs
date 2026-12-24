@@ -12,6 +12,7 @@ use doorman::{choice::Choice, launch, order};
 use gtk::{gdk, glib, prelude::*};
 use std::{
     cell::{Cell, RefCell},
+    io,
     rc::Rc,
 };
 
@@ -141,20 +142,29 @@ impl Picker {
         }
     }
 
-    /// Open the choice at `index`, if there is one, and go away.
+    /// Open the choice at `index`, if there is one, and go away, or stay to
+    /// pick another if its program cannot be started.
     fn open(&self, index: Option<usize>) {
         let Some(index) = index else {
             return;
         };
-        self.launch(index);
-        self.window.close();
+        let opened = launch::open(&self.choices.borrow()[index].target, &self.url);
+        match opened {
+            Ok(()) => self.window.close(),
+            Err(error) => self.show_failure(index, &error),
+        }
     }
 
-    fn launch(&self, index: usize) {
+    /// Say on the row of the choice at `index`, and on stderr, why it could
+    /// not be opened.
+    fn show_failure(&self, index: usize, error: &io::Error) {
         let choice = &self.choices.borrow()[index];
-        if let Err(error) = launch::open(&choice.target, &self.url) {
-            eprintln!("doorman: could not open {}: {error}", choice.title());
-        }
+        eprintln!("doorman: could not open {}: {error}", choice.title());
+        self.rows.mark_failed(choice, error.to_string());
+        self.show_matching_rows();
+        self.rows.highlight_choice(index);
+        // A click had moved the focus to a row that is now gone.
+        self.search.grab_focus_without_selecting();
     }
 
     /// Put `choice` where the row at position `onto` is, still highlighted;

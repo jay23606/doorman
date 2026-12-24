@@ -126,19 +126,6 @@ fn escape_closes_without_opening_anything() {
 }
 
 #[gtk::test]
-fn a_browser_that_cannot_start_still_closes_the_picker() {
-    let mut broken = choice("Gone", None);
-    let (program, args) = ("/nonexistent/browser".into(), vec![]);
-    broken.target = Target::Run { program, args };
-    let finished = Rc::new(Cell::new(false));
-    let done = finished.clone();
-    let url = "https://x.example".into();
-    let picker = show(&application(), url, vec![broken], move || done.set(true));
-    picker.search.emit_activate();
-    assert!(finished.get());
-}
-
-#[gtk::test]
 fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
     static KEPT: Mutex<String> = Mutex::new(String::new());
     let shown = shown("dropped");
@@ -204,3 +191,5 @@ fn a_row_dragged_while_searching_moves_among_all_rows() {
     let order: String = picker.choices.borrow().iter().map(Choice::title).collect();
     assert_eq!(order, "HomeWonderWork");
 }
+
+mod failed_row;

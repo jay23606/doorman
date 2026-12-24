@@ -5,12 +5,17 @@ use super::avatar;
 use doorman::choice::Choice;
 use gtk::{pango, prelude::*};
 
-/// A row for `choice`, showing its Ctrl shortcut if it has one.
-pub fn choice_row(choice: &Choice, shortcut: Option<usize>) -> gtk::Box {
+/// A row for `choice`, showing its Ctrl shortcut if it has one and why it
+/// could not be opened if it was tried.
+pub fn choice_row(choice: &Choice, shortcut: Option<usize>, failure: Option<&str>) -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     row.add_css_class("choice");
     row.append(&avatar::choice_icon(choice));
-    row.append(&titles(choice));
+    let titles = titles(choice);
+    if let Some(reason) = failure {
+        titles.append(&failure_line(reason));
+    }
+    row.append(&titles);
     if let Some(number) = shortcut {
         row.append(&label(&format!("Ctrl+{number}"), "hint"));
     }
@@ -42,6 +47,15 @@ fn titles(choice: &Choice) -> gtk::Box {
     titles
 }
 
+/// Told by an icon and words in the row's own color: the red themes have for
+/// errors cannot be read on a highlighted row.
+fn failure_line(reason: &str) -> gtk::Box {
+    let line = gtk::Box::new(gtk::Orientation::Horizontal, 6);
+    line.append(&gtk::Image::from_icon_name("dialog-warning-symbolic"));
+    line.append(&label(&format!("Could not open: {reason}"), "failure"));
+    line
+}
+
 fn label(text: &str, class: &str) -> gtk::Label {
     let label = gtk::Label::new(Some(text));
     label.set_xalign(0.0);
@@ -57,7 +71,7 @@ mod tests {
 
     #[gtk::test]
     fn shows_the_profile_over_its_browser_with_the_shortcut() {
-        let row = choice_row(&choice("Work", None), Some(2));
+        let row = choice_row(&choice("Work", None), Some(2), None);
         assert_eq!(texts(row.upcast_ref()), ["Work", "Chrome", "Ctrl+2"]);
         assert!(row.last_child().unwrap().has_css_class("handle"));
     }
@@ -66,7 +80,22 @@ mod tests {
     fn shows_only_the_browser_without_a_profile_or_shortcut() {
         let mut plain = choice("unused", None);
         plain.profile = None;
-        assert_eq!(texts(choice_row(&plain, None).upcast_ref()), ["Chrome"]);
+        assert_eq!(
+            texts(choice_row(&plain, None, None).upcast_ref()),
+            ["Chrome"]
+        );
+    }
+
+    #[gtk::test]
+    fn says_under_the_browser_why_it_could_not_be_opened() {
+        let row = choice_row(&choice("Work", None), None, Some("no such file"));
+        let said = ["Work", "Chrome", "Could not open: no such file"];
+        assert_eq!(texts(row.upcast_ref()), said);
+        let titles = row.last_child().unwrap().prev_sibling().unwrap();
+        let icon = titles.last_child().unwrap().first_child().unwrap();
+        let icon = icon.downcast::<gtk::Image>().unwrap();
+        let name = icon.icon_name();
+        assert_eq!(name.as_deref(), Some("dialog-warning-symbolic"));
     }
 
     // shortcut: GTK 4 can't send a real press from a test, so this only runs

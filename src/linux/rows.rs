@@ -4,12 +4,15 @@
 use super::row;
 use doorman::choice::Choice;
 use gtk::prelude::*;
-use std::cell::RefCell;
+use std::{cell::RefCell, collections::HashMap};
 
 pub struct Rows {
     list: gtk::ListBox,
     /// The index of the choice each row opens, top to bottom.
     shown: RefCell<Vec<usize>>,
+    /// Why the choices that could not be opened failed, by their id, which
+    /// stays the same when the order changes.
+    failures: RefCell<HashMap<String, String>>,
 }
 
 impl Rows {
@@ -17,24 +20,36 @@ impl Rows {
         let list = gtk::ListBox::new();
         list.set_selection_mode(gtk::SelectionMode::Browse);
         list.add_css_class("choices");
-        let shown = RefCell::default();
-        Self { list, shown }
+        let (shown, failures) = Default::default();
+        Self {
+            list,
+            shown,
+            failures,
+        }
     }
 
     pub fn widget(&self) -> &gtk::ListBox {
         &self.list
     }
 
+    /// Have the row of `choice` say `reason` from the next time it is shown.
+    pub fn mark_failed(&self, choice: &Choice, reason: String) {
+        self.failures.borrow_mut().insert(choice.id.clone(), reason);
+    }
+
     /// Show the choices matching `query`, the first one highlighted.
     pub fn show_matching(&self, choices: &[Choice], query: &str) {
         self.list.remove_all();
+        let failures = self.failures.borrow();
         let matching: Vec<_> = (0..choices.len())
             .filter(|&i| choices[i].matches(query))
             .collect();
         for (position, &i) in matching.iter().enumerate() {
             // The first nine answer to Ctrl and their number.
             let shortcut = (position < 9).then_some(position + 1);
-            self.list.append(&row::choice_row(&choices[i], shortcut));
+            let failure = failures.get(&choices[i].id).map(String::as_str);
+            let row = row::choice_row(&choices[i], shortcut, failure);
+            self.list.append(&row);
         }
         *self.shown.borrow_mut() = matching;
         self.highlight(0);
