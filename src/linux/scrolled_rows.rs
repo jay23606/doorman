@@ -29,9 +29,8 @@ pub fn scrolled(list: &gtk::ListBox) -> gtk::ScrolledWindow {
 /// lowest one counts.
 pub fn fit_to_screen(picker: &gtk::Box, rows: &gtk::ScrolledWindow) {
     let others = natural_height(picker) - natural_height(rows);
-    if let Some(height) = tallest_rows(screen_heights(), others) {
-        rows.set_max_content_height(height);
-    }
+    let height = tallest_rows(screen_heights(), others);
+    height.iter().for_each(|&h| rows.set_max_content_height(h));
 }
 
 fn natural_height(widget: &impl IsA<gtk::Widget>) -> i32 {
@@ -64,10 +63,11 @@ pub fn bring_into_view(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
 }
 
 fn scroll_to(list: &gtk::ListBox, row: &gtk::ListBoxRow) {
-    if let Some((adjustment, bounds)) = list.adjustment().zip(row.compute_bounds(list)) {
+    let place = list.adjustment().zip(row.compute_bounds(list));
+    place.iter().for_each(|(adjustment, bounds)| {
         let top = f64::from(bounds.y());
         adjustment.clamp_page(top, top + f64::from(bounds.height()));
-    }
+    });
 }
 
 /// Scroll to `row` right after the next layout, which places it, and before
