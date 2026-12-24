@@ -185,7 +185,16 @@ build, and on macOS the panel and Safari's menu, as coverage does.
 Safari, and whether a window comes forward, have to be checked by hand,
 with your terminal's secure keyboard entry on.
 
-So does the panel that follows a rule whose browser fails to open the
+So does which window has the keyboard on Linux, since under weston none
+ever has it. Give the app two links and pick a browser for the first, once
+with that browser closed and once with it running. What you type next has to
+go to the picker of the second link, and Escape has to close it:
+
+```sh
+target/debug/doorman https://a.example https://b.example
+```
+
+On macOS, so does the panel that follows a rule whose browser fails to open the
 link: no test reaches the macOS app's own loop. Keep `open` from the app
 and give it a link that a rule sends to a Chrome-family row. The panel has
 to show, with the reason in the terminal:

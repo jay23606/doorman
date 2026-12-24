@@ -21,6 +21,9 @@ Left to do:
 
 - Try GNOME, KDE, Sway and Hyprland: where the picker appears, whether it
   floats, and whether it gets the keyboard when another app opens a link.
+- When several links wait, let the next picker have the keyboard on Wayland
+  too. An app can only ask for it there, and Sway refuses: a browser that
+  was closed and is started for one link takes it from the next picker.
 - Try the Snap and Flatpak browsers. Doorman finds them by documented and
   reported paths, and none has been run.
 - Scroll the rows while one is dragged to their edge. With more rows than
