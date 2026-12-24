@@ -73,7 +73,7 @@ fn grab(list: &gtk::ListBox, at: gtk::graphene::Point) -> glib::Value {
 /// Whether the picker took it.
 fn press_in_window(picker: &Picker, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
     let ours = controllers::<gtk::EventController>(&picker.window)
-        .find(|c| c.name().as_deref() == Some(KEYS))
+        .find(|c| c.name().as_deref() == Some(events::KEYS))
         .expect("the window listens to keys");
     let args: [&dyn ToValue; 3] = [&key.into_glib(), &0u32, &modifiers];
     ours.emit_by_name::<bool>("key-pressed", &args)
