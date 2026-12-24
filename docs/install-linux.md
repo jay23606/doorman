@@ -19,7 +19,12 @@ work but are untested.
    scripts/install-linux.sh
    ```
 
-3. **Default browser.**
+3. **A browser for Doorman to open links with:** Chrome, Brave, Edge,
+   Vivaldi or Chromium. Firefox, which Ubuntu comes with, is not one it
+   lists. With none of them installed, Doorman can open no link once it is
+   the default browser.
+
+4. **Default browser.**
 
    ```sh
    xdg-settings set default-web-browser io.github.joaquinromera.Doorman.desktop
