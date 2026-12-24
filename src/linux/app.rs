@@ -60,7 +60,7 @@ fn work_through_waiting_links(app: &gtk::Application, links: &Rc<Links>) {
 fn show_picker(app: &gtk::Application, links: &Rc<Links>, url: String, choices: Vec<Choice>) {
     let (next_app, next_links) = (app.clone(), links.clone());
     let on_finish = move || work_through_waiting_links(&next_app, &next_links);
-    picker::show(app, url, choices, on_finish);
+    picker::show(app, url, choices, links.launches(), on_finish);
 }
 
 pub fn load_style() {
@@ -76,7 +76,11 @@ mod tests {
     use super::*;
 
     use crate::linux::testing;
-    use std::{env, fs, path::PathBuf};
+    use std::{
+        env, fs,
+        path::PathBuf,
+        time::{Duration, Instant},
+    };
 
     /// Links no rule opens, with the rows this machine has.
     fn links() -> Rc<Links> {
@@ -141,6 +145,10 @@ mod tests {
         let urls = ["https://rule.example/a", "https://rule.example/b"];
         take_links(&app, &links, urls.into_iter().map(String::from));
         assert_eq!(close_each_picker(&app), 0);
+        // Each started a browser, which may take the keyboard.
+        let losses = [1, 2, 3].map(|s| Instant::now() + Duration::from_secs(s));
+        let blamed = losses.map(|loss| links.launches().blame_one(loss));
+        assert_eq!(blamed, [true, true, false]);
         fs::remove_file(rules).unwrap();
     }
 

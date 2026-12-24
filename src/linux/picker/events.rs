@@ -1,8 +1,8 @@
-//! What a picker listens to: typing, clicks, drags, keys and its window
-//! closing.
+//! What a picker listens to: typing, clicks, drags, keys, its window closing
+//! and a browser taking the keyboard.
 
 use super::Picker;
-use crate::linux::drag;
+use crate::linux::{drag, lost_keyboard};
 use gtk::{glib, prelude::*};
 use std::rc::Rc;
 
@@ -13,6 +13,7 @@ pub fn listen(picker: &Rc<Picker>) {
     listen_to_drops(picker);
     listen_to_keys(picker);
     listen_to_close(picker);
+    listen_to_lost_keyboard(picker);
 }
 
 fn listen_to_search(picker: &Rc<Picker>) {
@@ -67,4 +68,11 @@ fn listen_to_close(picker: &Rc<Picker>) {
         window.destroy();
         glib::Propagation::Stop
     });
+}
+
+/// Have a picker that lost the keyboard to a browser just started ask the
+/// window manager for it.
+fn listen_to_lost_keyboard(picker: &Rc<Picker>) {
+    let launches = picker.launches.clone();
+    lost_keyboard::on_taken_by_browser(&picker.window, launches, GtkWindowExt::present);
 }

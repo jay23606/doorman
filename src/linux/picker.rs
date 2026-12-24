@@ -1,12 +1,14 @@
 //! The picker for one link: type to filter, arrows to move, Return or a
 //! click to open, Escape to cancel. Losing focus does not cancel: window
-//! managers where focus follows the mouse would drop the link.
+//! managers where focus follows the mouse would drop the link. Only a browser
+//! that was just started has the keyboard taken back from it.
 
 mod events;
 
 use super::{
     input_method,
     keys::{self, Command},
+    launches::Launches,
     rows::Rows,
     views,
 };
@@ -16,6 +18,7 @@ use std::{
     cell::{Cell, RefCell},
     io,
     rc::Rc,
+    time::Instant,
 };
 
 pub struct Picker {
@@ -24,22 +27,27 @@ pub struct Picker {
     window: gtk::ApplicationWindow,
     search: gtk::Entry,
     rows: Rows,
+    /// The browsers just started, to which a pick adds one.
+    launches: Rc<Launches>,
     on_finish: Box<dyn Fn()>,
     /// Where a new order of the rows goes; tests keep it off the disk.
     keep_order: Cell<fn(&[Choice])>,
 }
 
 /// Show the picker for `url`; `on_finish` runs once something is picked or
-/// the picker is dismissed.
+/// the picker is dismissed. The picker takes the keyboard back from the
+/// browsers in `launches`.
 pub fn show(
     app: &gtk::Application,
     url: String,
     choices: Vec<Choice>,
+    launches: Rc<Launches>,
     on_finish: impl Fn() + 'static,
 ) -> Rc<Picker> {
     // Before a row looks for its icon.
     input_method::start();
-    let picker = Rc::new(Picker::new(app, url, choices, Box::new(on_finish)));
+    let on_finish = Box::new(on_finish);
+    let picker = Rc::new(Picker::new(app, url, choices, launches, on_finish));
     events::listen(&picker);
     picker.show_matching_rows();
     picker.window.present();
@@ -52,6 +60,7 @@ impl Picker {
         app: &gtk::Application,
         url: String,
         choices: Vec<Choice>,
+        launches: Rc<Launches>,
         on_finish: Box<dyn Fn()>,
     ) -> Self {
         let (search, rows) = (views::search_entry(), Rows::new());
@@ -63,6 +72,7 @@ impl Picker {
             window,
             search,
             rows,
+            launches,
             on_finish,
             keep_order: Cell::new(doorman::save_order),
         }
@@ -94,7 +104,10 @@ impl Picker {
         };
         let opened = launch::open(&self.choices.borrow()[index].target, &self.url);
         match opened {
-            Ok(()) => self.window.close(),
+            Ok(()) => {
+                self.launches.add(Instant::now());
+                self.window.close();
+            }
             Err(error) => self.show_failure(index, &error),
         }
     }

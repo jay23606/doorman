@@ -8,7 +8,7 @@ use crate::linux::{app::load_style, testing::wait_until};
 fn shown_with(count: usize) -> Rc<Picker> {
     let titles = (1..=count).map(|n| format!("P{n}"));
     let choices = titles.map(|title| choice(&title, None)).collect();
-    let picker = show(&application(), "https://x.example".into(), choices, || {});
+    let picker = show_alone(choices, || {});
     picker.keep_order.set(|_| {});
     wait_for_layout(picker.rows.widget());
     picker

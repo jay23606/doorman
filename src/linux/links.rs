@@ -1,18 +1,20 @@
 //! The links waiting to be opened, in the order they came, and whether a
 //! picker is up for one of them.
 
-use super::link::Link;
+use super::{launches::Launches, link::Link};
 use doorman::{choice::Choice, launch};
 use std::{
     cell::{Cell, RefCell},
     collections::VecDeque,
     path::PathBuf,
     rc::Rc,
+    time::Instant,
 };
 
 pub struct Links {
     waiting: RefCell<VecDeque<Link>>,
     picking: Cell<bool>,
+    launches: Rc<Launches>,
     /// The rules that open a link without a picker; tests give their own.
     rules: PathBuf,
     /// Finds the rows there are to open a link with; tests give their own.
@@ -21,10 +23,11 @@ pub struct Links {
 
 impl Links {
     pub fn new(rules: PathBuf, find_choices: fn() -> Vec<Choice>) -> Rc<Self> {
-        let (waiting, picking) = Default::default();
+        let (waiting, picking, launches) = Default::default();
         Rc::new(Self {
             waiting,
             picking,
+            launches,
             rules,
             find_choices,
         })
@@ -40,6 +43,11 @@ impl Links {
     /// Whether the last link taken for the picker is still being picked for.
     pub fn is_picking(&self) -> bool {
         self.picking.get()
+    }
+
+    /// The browsers just started, by a rule here or by a picker.
+    pub fn launches(&self) -> Rc<Launches> {
+        self.launches.clone()
     }
 
     /// Open the waiting links as the rules say, up to one that needs the
@@ -58,6 +66,7 @@ impl Links {
             if !link.opened_by_rule(&self.rules, &choices) {
                 return Some((link.url, choices));
             }
+            self.launches.add(Instant::now());
             found = Some(choices);
         }
         None

@@ -31,14 +31,19 @@ struct Shown {
     opened: [PathBuf; 2],
 }
 
+/// A picker with no browser started before it.
+fn show_alone(choices: Vec<Choice>, on_finish: impl Fn() + 'static) -> Rc<Picker> {
+    let url = "https://x.example".into();
+    show(&application(), url, choices, Rc::default(), on_finish)
+}
+
 fn shown(test: &str) -> Shown {
     let file = |n| std::env::temp_dir().join(format!("doorman-{test}-{n}-{}", std::process::id()));
     let opened = [file(1), file(2)];
     let choices = vec![recording("Home", &opened[0]), recording("Work", &opened[1])];
     let finished = Rc::new(Cell::new(false));
     let done = finished.clone();
-    let url = "https://x.example".into();
-    let picker = show(&application(), url, choices, move || done.set(true));
+    let picker = show_alone(choices, move || done.set(true));
     Shown {
         picker,
         finished,
@@ -181,7 +186,7 @@ fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
 fn a_row_dragged_while_searching_moves_among_all_rows() {
     let titles = ["Home", "Work", "Wonder"];
     let choices = titles.map(|t| choice(t, None)).into();
-    let picker = show(&application(), "https://x.example".into(), choices, || {});
+    let picker = show_alone(choices, || {});
     picker.keep_order.set(|_| {});
     picker.search.set_text("W");
     let list = picker.rows.widget();
@@ -195,4 +200,5 @@ fn a_row_dragged_while_searching_moves_among_all_rows() {
 
 mod empty_list;
 mod failed_row;
+mod lost_keyboard;
 mod many_rows;
