@@ -122,4 +122,10 @@ mod tests {
         };
         assert_eq!(target(app, &["--profile-directory=Profile 1"]), expected);
     }
+
+    #[test]
+    fn names_among_the_packages_every_browser_it_finds() {
+        let packaged = |browser: &Browser| BROWSERS.iter().any(|b| b.name == browser.name);
+        assert!(SNAPS.iter().chain(FLATPAKS).all(packaged));
+    }
 }

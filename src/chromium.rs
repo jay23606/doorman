@@ -25,7 +25,8 @@ pub use platform::{FLATPAKS, SNAPS, choices_installed_as};
 
 /// A browser, and where one way of installing it puts things.
 pub struct Browser {
-    name: &'static str,
+    /// What people call it: "Chrome".
+    pub name: &'static str,
     /// The .app bundle on macOS, the executable on Linux and Windows.
     app: &'static str,
     /// Folder holding `Local State`, under the folder for app data.
