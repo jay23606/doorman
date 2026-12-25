@@ -39,30 +39,35 @@ struct Rule {
     row: RowName,
 }
 
-/// Open `url` as the rules in `file` say. False when the panel has to ask:
-/// no rule matches, it names no single row, or the program that opens the
-/// row could not be started.
-pub fn open_by_rule(file: &Path, url: &str, sender: Option<&Sender>, choices: &[Choice]) -> bool {
+/// Open `url` as the rules in `file` say, with the row returned. None when
+/// the panel has to ask: no rule matches, it names no single row, or the
+/// program that opens the row could not be started.
+pub fn open_by_rule<'a>(
+    file: &Path,
+    url: &str,
+    sender: Option<&Sender>,
+    choices: &'a [Choice],
+) -> Option<&'a Choice> {
     open_by_rule_then(file, url, sender, choices, |_| ())
 }
 
-/// As `open_by_rule`, and when that is true `on_exit` hears, from another
+/// As `open_by_rule`, and when that opens the link `on_exit` hears, from another
 /// thread, how the program that opens the row ended: well, or why the link
 /// went nowhere. Only worth asking where that program hands the link to the
 /// browser and ends, as every row's does on macOS. Elsewhere it is the
 /// browser, which ends when it is quit.
-pub fn open_by_rule_then(
+pub fn open_by_rule_then<'a>(
     file: &Path,
     url: &str,
     sender: Option<&Sender>,
-    choices: &[Choice],
+    choices: &'a [Choice],
     on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
-) -> bool {
+) -> Option<&'a Choice> {
     let rules = read(file);
     let first_match = |now| rules.iter().find(|rule| rule.matches(url, sender, now));
     let rule = local_time::now().and_then(first_match);
     let choice = rule.and_then(|rule| row_named(rule, choices));
-    choice.is_some_and(|choice| launched(choice, url, on_exit))
+    choice.filter(|choice| launched(choice, url, on_exit))
 }
 
 /// The one row in `choices` that `rule` names, or none, with why printed.

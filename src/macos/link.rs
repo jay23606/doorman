@@ -45,7 +45,8 @@ impl Link {
         on_exit: impl FnOnce(Result<(), String>) + Send + 'static,
     ) -> bool {
         let (file, sender) = (doorman::rules_file(), self.sender.as_ref());
-        let by_rule = || rules::open_by_rule_then(&file, &self.url, sender, choices, on_exit);
+        let by_rule =
+            || rules::open_by_rule_then(&file, &self.url, sender, choices, on_exit).is_some();
         !self.asks_for_picker && by_rule()
     }
 }

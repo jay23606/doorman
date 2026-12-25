@@ -24,7 +24,7 @@ impl Link {
     /// Open it as the rules in `file` say. False when the picker has to ask.
     pub fn opened_by_rule(&self, file: &Path, choices: &[Choice]) -> bool {
         // No sender: nothing on Linux says which app a link came from.
-        !self.asks_for_picker && rules::open_by_rule(file, &self.url, None, choices)
+        !self.asks_for_picker && rules::open_by_rule(file, &self.url, None, choices).is_some()
     }
 }
 
