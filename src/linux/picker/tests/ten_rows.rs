@@ -46,15 +46,19 @@ fn shown_with_thirty() -> Rc<Picker> {
 }
 
 #[gtk::test]
-fn shows_ten_rows_and_follows_a_search() {
+fn a_search_is_limited_by_the_rows_it_leaves() {
     let _low = LowRows::new();
     let picker = shown_with_thirty();
+    // P2 gets a third line, so ten rows are taller with it than without.
+    picker.show_failure(1, &io::Error::other("gone"));
+    wait_for_rows_shown(&picker, 10);
+    // P1, P10 to P19 and P21: more than ten, all of one height.
+    picker.search.set_text("1");
     wait_for_rows_shown(&picker, 10);
     // P7, P17 and P27.
     picker.search.set_text("7");
     wait_for_rows_shown(&picker, 3);
-    // P1, P10 to P19 and P21.
-    picker.search.set_text("1");
+    picker.search.set_text("");
     wait_for_rows_shown(&picker, 10);
     picker.window.close();
 }
