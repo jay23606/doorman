@@ -123,6 +123,13 @@ mod tests {
     }
 
     #[test]
+    fn the_row_that_has_waited_longest_since_its_last_link_is_blamed_first() {
+        // The first loss is put down to b, so a is left for the second.
+        let links = [("a", 0), ("b", 1), ("a", 2000)];
+        assert_eq!(blamed(&links, [2100, 7000]), [true, true]);
+    }
+
+    #[test]
     fn a_row_blamed_already_may_be_given_a_link_again() {
         let (launches, zero) = (Launches::default(), Instant::now());
         for start in [0, 1000].map(|ms| zero + Duration::from_millis(ms)) {
