@@ -1,7 +1,7 @@
 //! The rows on screen: which choice each one opens, and which one is
 //! highlighted for Return.
 
-use super::{empty_list, row, scrolled_rows};
+use super::{empty_list, keys, row, scrolled_rows};
 use doorman::choice::Choice;
 use gtk::prelude::*;
 use std::{cell::RefCell, collections::HashMap};
@@ -47,10 +47,8 @@ impl Rows {
             .filter(|&i| choices[i].matches(query))
             .collect();
         for (position, &i) in matching.iter().enumerate() {
-            // The first nine answer to Ctrl and their number.
-            let shortcut = (position < 9).then_some(position + 1);
             let failure = failures.get(&choices[i].id).map(String::as_str);
-            let row = row::choice_row(&choices[i], shortcut, failure);
+            let row = row::choice_row(&choices[i], keys::digit(position), failure);
             self.list.append(&row);
         }
         if matching.is_empty() {
@@ -119,16 +117,17 @@ mod tests {
     }
 
     #[gtk::test]
-    fn numbers_the_first_nine_rows_for_ctrl_and_no_more() {
-        let rows = rows_of(10);
+    fn shows_the_digits_of_the_first_ten_rows_and_no_more() {
+        let rows = rows_of(11);
         let shortcut = |position| {
             let row = rows.widget().row_at_index(position).unwrap();
             let texts = texts(row.upcast_ref());
             texts.into_iter().find(|text| text.starts_with("Ctrl+"))
         };
-        let shown: Vec<_> = (0..10).map(shortcut).collect();
-        let mut expected: Vec<_> = (1..=9).map(|n| Some(format!("Ctrl+{n}"))).collect();
-        expected.push(None);
+        let shown: Vec<_> = (0..11).map(shortcut).collect();
+        let digits = [1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+        let hints = digits.map(|digit| Some(format!("Ctrl+{digit}")));
+        let expected: Vec<_> = hints.into_iter().chain([None]).collect();
         assert_eq!(shown, expected);
     }
 
