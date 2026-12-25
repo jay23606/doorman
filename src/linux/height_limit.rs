@@ -11,13 +11,30 @@ const LEFT_FREE: i32 = 40;
 /// more.
 const LEAST: i32 = 60;
 
-/// Let `rows` be only as tall as keeps `picker`, which holds them, within
-/// the screen. Nothing says which screen a window will be put on, so the
-/// lowest one counts.
-pub fn fit_to_screen(picker: &gtk::Box, rows: &gtk::ScrolledWindow) {
-    let others = natural_height(picker) - natural_height(rows);
-    let height = tallest_rows(screen_heights(), others);
-    height.iter().for_each(|&h| rows.set_max_content_height(h));
+/// What `gtk::ScrolledWindow` takes for no limit.
+const NO_LIMIT: i32 = -1;
+
+pub struct HeightLimit {
+    rows: gtk::ScrolledWindow,
+    /// What the screen has room for, if there is a screen to go by.
+    screen: Option<i32>,
+}
+
+impl HeightLimit {
+    /// The limit that keeps `picker`, which holds `rows`, within the screen.
+    /// Nothing says which screen a window will be put on, so the lowest one
+    /// counts.
+    pub fn within_screen(picker: &gtk::Box, rows: &gtk::ScrolledWindow) -> Self {
+        let others = natural_height(picker) - natural_height(rows);
+        let screen = tallest_rows(screen_heights(), others);
+        let rows = rows.clone();
+        Self { rows, screen }
+    }
+
+    pub fn apply(&self) {
+        let height = self.screen.unwrap_or(NO_LIMIT);
+        self.rows.set_max_content_height(height);
+    }
 }
 
 pub fn natural_height(widget: &impl IsA<gtk::Widget>) -> i32 {

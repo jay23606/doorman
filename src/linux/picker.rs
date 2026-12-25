@@ -6,11 +6,12 @@
 mod events;
 
 use super::{
+    height_limit::HeightLimit,
     input_method,
     keys::{self, Command},
     launches::Launches,
     rows::Rows,
-    views,
+    scrolled_rows, views,
 };
 use doorman::{choice::Choice, launch, order};
 use gtk::{gdk, glib, prelude::*};
@@ -27,6 +28,7 @@ pub struct Picker {
     window: gtk::ApplicationWindow,
     search: gtk::Entry,
     rows: Rows,
+    height_limit: HeightLimit,
     /// The rows just given a link, to which a pick adds its own.
     launches: Rc<Launches>,
     on_finish: Box<dyn Fn()>,
@@ -64,7 +66,10 @@ impl Picker {
         on_finish: Box<dyn Fn()>,
     ) -> Self {
         let (search, rows) = (views::search_entry(), Rows::new());
-        let window = views::window(app, &views::content(&search, &url, rows.widget()));
+        let scrolled = scrolled_rows::scrolled(rows.widget());
+        let content = views::content(&search, &url, &scrolled);
+        let height_limit = HeightLimit::within_screen(&content, &scrolled);
+        let window = views::window(app, &content);
         let choices = RefCell::new(choices);
         Self {
             url,
@@ -72,6 +77,7 @@ impl Picker {
             window,
             search,
             rows,
+            height_limit,
             launches,
             on_finish,
             keep_order: Cell::new(doorman::save_order),
@@ -144,6 +150,7 @@ impl Picker {
     fn show_matching_rows(&self) {
         self.rows
             .show_matching(&self.choices.borrow(), &self.search.text());
+        self.height_limit.apply();
     }
 }
 
