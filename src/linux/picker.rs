@@ -1,7 +1,7 @@
 //! The picker for one link: type to filter, arrows to move, Return or a
 //! click to open, Escape to cancel. Losing focus does not cancel: window
-//! managers where focus follows the mouse would drop the link. Only a browser
-//! that was just started has the keyboard taken back from it.
+//! managers where focus follows the mouse would drop the link. Only just
+//! after a browser was given a link does the picker take the keyboard back.
 
 mod events;
 
@@ -27,7 +27,7 @@ pub struct Picker {
     window: gtk::ApplicationWindow,
     search: gtk::Entry,
     rows: Rows,
-    /// The browsers just started, to which a pick adds one.
+    /// The rows just given a link, to which a pick adds its own.
     launches: Rc<Launches>,
     on_finish: Box<dyn Fn()>,
     /// Where a new order of the rows goes; tests keep it off the disk.
@@ -35,8 +35,8 @@ pub struct Picker {
 }
 
 /// Show the picker for `url`; `on_finish` runs once something is picked or
-/// the picker is dismissed. The picker takes the keyboard back from the
-/// browsers in `launches`.
+/// the picker is dismissed. The picker takes the keyboard back when one of
+/// `launches` may be why it lost it.
 pub fn show(
     app: &gtk::Application,
     url: String,
@@ -102,14 +102,19 @@ impl Picker {
         let Some(index) = index else {
             return;
         };
-        let opened = launch::open(&self.choices.borrow()[index].target, &self.url);
-        match opened {
-            Ok(()) => {
-                self.launches.add(Instant::now());
-                self.window.close();
-            }
+        match self.launch(index) {
+            Ok(()) => self.window.close(),
             Err(error) => self.show_failure(index, &error),
         }
+    }
+
+    /// Hand the link to the choice at `index`, and remember that its browser
+    /// may take the keyboard.
+    fn launch(&self, index: usize) -> io::Result<()> {
+        let choice = &self.choices.borrow()[index];
+        launch::open(&choice.target, &self.url)?;
+        self.launches.add(&choice.id, Instant::now());
+        Ok(())
     }
 
     /// Say on the row of the choice at `index`, and on stderr, why it could

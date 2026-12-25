@@ -45,7 +45,7 @@ impl Links {
         self.picking.get()
     }
 
-    /// The browsers just started, by a rule here or by a picker.
+    /// The rows just given a link, by a rule here or by a picker.
     pub fn launches(&self) -> Rc<Launches> {
         self.launches.clone()
     }
@@ -63,10 +63,10 @@ impl Links {
         let mut found = None;
         while let Some(link) = self.next() {
             let choices = found.take().unwrap_or_else(self.find_choices);
-            if !link.opened_by_rule(&self.rules, &choices) {
+            let Some(row) = link.open_by_rule(&self.rules, &choices) else {
                 return Some((link.url, choices));
-            }
-            self.launches.add(Instant::now());
+            };
+            self.launches.add(&row.id, Instant::now());
             found = Some(choices);
         }
         None

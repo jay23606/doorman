@@ -36,7 +36,7 @@ mod tests {
     fn is_taken_back(started: bool, shown: bool) -> bool {
         let window = gtk::ApplicationWindow::new(&application());
         let launches = Rc::new(Launches::default());
-        started.then(|| launches.add(Instant::now()));
+        started.then(|| launches.add("a", Instant::now()));
         let taken = Rc::new(Cell::new(false));
         let take = taken.clone();
         on_taken_by_browser(&window, launches, move |_| take.set(true));

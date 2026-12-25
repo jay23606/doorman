@@ -30,7 +30,7 @@ struct Shown {
     opened: [PathBuf; 2],
 }
 
-/// A picker with no browser started before it.
+/// A picker with no link opened before it.
 fn show_alone(choices: Vec<Choice>, on_finish: impl Fn() + 'static) -> Rc<Picker> {
     let url = "https://x.example".into();
     show(&application(), url, choices, Rc::default(), on_finish)

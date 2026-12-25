@@ -88,13 +88,19 @@ mod tests {
     }
 
     /// Links with a rules file of their own for one test: a rule for
-    /// "rule.example", and the row it names, which runs /usr/bin/true.
-    fn links_with_a_rule(test: &str) -> (Rc<Links>, PathBuf) {
+    /// "rule.example" and one for "home.example", and the rows they name,
+    /// Work and Home, which run /usr/bin/true.
+    fn links_with_rules(test: &str) -> (Rc<Links>, PathBuf) {
         let name = format!("doorman-app-{test}-{}.json", std::process::id());
         let file = env::temp_dir().join(name);
-        let rule = r#"[{"url":"rule.example","browser":"Chrome","profile":"Work"}]"#;
-        fs::write(&file, rule).unwrap();
-        let links = Links::new(file.clone(), || vec![testing::choice("Work", None)]);
+        let rules = r#"[{"url":"rule.example","browser":"Chrome","profile":"Work"},
+            {"url":"home.example","browser":"Chrome","profile":"Home"}]"#;
+        fs::write(&file, rules).unwrap();
+        let links = Links::new(file.clone(), || {
+            ["Work", "Home"]
+                .map(|title| testing::choice(title, None))
+                .into()
+        });
         (links, file)
     }
 
@@ -131,7 +137,7 @@ mod tests {
 
     #[gtk::test]
     fn opens_a_link_by_rule_without_a_picker_and_asks_for_the_next() {
-        let (app, (links, rules)) = (testing::application(), links_with_a_rule("one"));
+        let (app, (links, rules)) = (testing::application(), links_with_rules("one"));
         let urls = ["https://rule.example/a", "https://other.example"];
         take_links(&app, &links, urls.into_iter().map(String::from));
         // The first went to its row; only the second got a picker.
@@ -141,11 +147,12 @@ mod tests {
 
     #[gtk::test]
     fn shows_no_picker_when_rules_open_every_link() {
-        let (app, (links, rules)) = (testing::application(), links_with_a_rule("all"));
-        let urls = ["https://rule.example/a", "https://rule.example/b"];
-        take_links(&app, &links, urls.into_iter().map(String::from));
+        let (app, (links, rules)) = (testing::application(), links_with_rules("all"));
+        let urls = ["rule.example/a", "rule.example/b", "home.example"];
+        let urls = urls.map(|url| format!("https://{url}"));
+        take_links(&app, &links, urls.into_iter());
         assert_eq!(close_each_picker(&app), 0);
-        // Each started a browser, which may take the keyboard.
+        // Two rows were given them, and each may take the keyboard.
         let losses = [1, 2, 3].map(|s| Instant::now() + Duration::from_secs(s));
         let blamed = losses.map(|loss| links.launches().blame_one(loss));
         assert_eq!(blamed, [true, true, false]);

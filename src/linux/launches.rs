@@ -1,6 +1,7 @@
-//! The browsers started a moment ago, each of which is about to put up or
-//! raise a window. The window manager gives that window the keyboard, which
-//! a picker already up for the next link then loses.
+//! The rows just given a link. A row is a browser in one of its profiles, and
+//! is about to put up or raise the window its links open in. The window
+//! manager gives that window the keyboard, which a picker already up for the
+//! next link then loses.
 
 use std::{
     cell::{Cell, RefCell},
@@ -8,48 +9,56 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// How long after it was started a browser may still take the keyboard. A
-/// running one does within 100 ms and a closed one within a second, but the
-/// first start of a Flatpak browser can take five.
+/// How long after it was given a link a row may still take the keyboard. A
+/// running browser does within 100 ms and a closed one within a second, but
+/// the first start of a Flatpak browser can take five.
 const TIME_TO_SHOW: Duration = Duration::from_secs(5);
 
-/// How long a browser that took the keyboard may go on taking it. One that
-/// starts can do so twice, some 20 ms apart: its new window is given the
-/// keyboard, and then the browser asks for it.
+/// How long the keyboard may go on being taken once a row took it. One can
+/// take it several times within some 20 ms: for each of the links it was
+/// given, or as it starts.
 const TIME_TO_SETTLE: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
 pub struct Launches {
-    /// When each browser was started, less those blamed already.
-    started: RefCell<VecDeque<Instant>>,
-    /// When a browser was last blamed for the first time.
+    /// The rows that may still take the keyboard, by the id of their choice,
+    /// each once with when it was last given a link.
+    waiting: RefCell<VecDeque<(String, Instant)>>,
+    /// When a row was last taken off `waiting` for a lost keyboard.
     blamed: Cell<Option<Instant>>,
 }
 
 impl Launches {
-    /// A browser was started for a link at `now`.
-    pub fn add(&self, now: Instant) {
-        self.started.borrow_mut().push_back(now);
+    /// `row` was given a link at `now`. However many it is given, it is one
+    /// row that may take the keyboard, counted from the last link.
+    pub fn add(&self, row: &str, now: Instant) {
+        let mut waiting = self.waiting.borrow_mut();
+        waiting.retain(|(other, _)| other != row);
+        waiting.push_back((row.into(), now));
     }
 
-    /// Put the keyboard lost at `now` down to one of the browsers started,
-    /// and tell whether there was one to blame. Each takes the blame once,
-    /// and for what follows until it has settled, so that a person can leave
-    /// the picker.
+    /// Whether one of the rows may be why the keyboard was lost at `now`.
+    /// That takes the row off those waiting, and the losses that follow until
+    /// it has settled are put down to it as well. After that it is no reason
+    /// any more, until it is given another link.
     pub fn blame_one(&self, now: Instant) -> bool {
-        if self.next_started(now).is_some() {
-            self.blamed.set(Some(now));
+        if !self.is_settling(now) {
+            self.blamed.set(self.take_one(now).then_some(now));
         }
+        self.is_settling(now)
+    }
+
+    fn is_settling(&self, now: Instant) -> bool {
         let blamed = self.blamed.get();
         blamed.is_some_and(|blamed| now - blamed <= TIME_TO_SETTLE)
     }
 
-    /// The browser started first, of those that may still take the keyboard
-    /// at `now`; it is not given again.
-    fn next_started(&self, now: Instant) -> Option<Instant> {
-        let mut started = self.started.borrow_mut();
-        started.retain(|&start| now - start <= TIME_TO_SHOW);
-        started.pop_front()
+    /// Take the row that has waited longest off those that may still take the
+    /// keyboard at `now`; whether there was one.
+    fn take_one(&self, now: Instant) -> bool {
+        let mut waiting = self.waiting.borrow_mut();
+        waiting.retain(|(_, given)| now - *given <= TIME_TO_SHOW);
+        waiting.pop_front().is_some()
     }
 }
 
@@ -57,53 +66,68 @@ impl Launches {
 mod tests {
     use super::*;
 
-    /// Launches at each of `starts`, in milliseconds after the time given
-    /// with them.
-    fn launches<const N: usize>(starts: [u64; N]) -> (Launches, Instant) {
+    /// What `blame_one` says of a keyboard lost at each of `losses`, after
+    /// each of `links` was given to a row. Times are in milliseconds.
+    fn blamed<const N: usize>(links: &[(&str, u64)], losses: [u64; N]) -> [bool; N] {
         let (launches, zero) = (Launches::default(), Instant::now());
-        for start in starts {
-            launches.add(zero + Duration::from_millis(start));
-        }
-        (launches, zero)
+        let at = |ms| zero + Duration::from_millis(ms);
+        links
+            .iter()
+            .for_each(|&(row, ms)| launches.add(row, at(ms)));
+        losses.map(|ms| launches.blame_one(at(ms)))
     }
 
     #[test]
-    fn no_browser_is_to_blame_when_none_was_started() {
-        let (launches, zero) = launches([]);
-        assert!(!launches.blame_one(zero));
+    fn no_row_is_to_blame_when_none_was_given_a_link() {
+        assert_eq!(blamed(&[], [0]), [false]);
     }
 
     #[test]
-    fn a_browser_is_to_blame_up_to_five_seconds_after_its_start() {
-        for (at, blamed) in [(1000, true), (6000, true), (6001, false)] {
-            let (launches, zero) = launches([1000]);
-            let loss = zero + Duration::from_millis(at);
-            assert_eq!(launches.blame_one(loss), blamed, "at {at} ms");
-        }
+    fn a_row_is_to_blame_up_to_five_seconds_after_its_link() {
+        assert_eq!(blamed(&[("a", 1000)], [6000]), [true]);
+        assert_eq!(blamed(&[("a", 1000)], [6001]), [false]);
     }
 
     #[test]
-    fn each_browser_is_to_blame_once() {
-        let (launches, zero) = launches([0, 10]);
-        let losses = [1000, 2000, 3000].map(|at| zero + Duration::from_millis(at));
-        let blamed = losses.map(|loss| launches.blame_one(loss));
-        assert_eq!(blamed, [true, true, false]);
-    }
-
-    #[test]
-    fn a_browser_stays_to_blame_for_half_a_second_and_no_longer() {
-        let (launches, zero) = launches([0]);
+    fn a_row_stays_to_blame_for_half_a_second_and_no_longer() {
         // Counted from the first loss: those between do not prolong it.
-        let losses = [100, 120, 600, 601].map(|at| zero + Duration::from_millis(at));
-        let blamed = losses.map(|loss| launches.blame_one(loss));
-        assert_eq!(blamed, [true, true, true, false]);
+        let losses = [100, 120, 600, 601];
+        assert_eq!(blamed(&[("a", 0)], losses), [true, true, true, false]);
     }
 
     #[test]
-    fn a_browser_started_too_long_ago_leaves_the_blame_to_a_later_one() {
-        let (launches, zero) = launches([0, 3000]);
-        let losses = [6000, 7000].map(|at| zero + Duration::from_millis(at));
-        let blamed = losses.map(|loss| launches.blame_one(loss));
-        assert_eq!(blamed, [true, false]);
+    fn a_row_that_takes_the_keyboard_twice_leaves_another_its_turn() {
+        // One was closed; the other is slower to start.
+        let links = [("a", 0), ("b", 0)];
+        let losses = [500, 520, 3000, 3501];
+        assert_eq!(blamed(&links, losses), [true, true, true, false]);
+    }
+
+    #[test]
+    fn a_row_given_several_links_is_to_blame_once_for_all() {
+        // As a running browser takes it, once for each link.
+        let links = [("a", 0), ("a", 1), ("a", 2)];
+        let losses = [35, 42, 54, 1000];
+        assert_eq!(blamed(&links, losses), [true, true, true, false]);
+    }
+
+    #[test]
+    fn a_row_given_another_link_may_take_the_keyboard_later() {
+        assert_eq!(blamed(&[("a", 0), ("a", 3000)], [7000]), [true]);
+    }
+
+    #[test]
+    fn a_row_given_its_link_too_long_ago_leaves_the_blame_to_a_later_one() {
+        let links = [("a", 0), ("b", 3000)];
+        assert_eq!(blamed(&links, [6000, 7000]), [true, false]);
+    }
+
+    #[test]
+    fn a_row_blamed_already_may_be_given_a_link_again() {
+        let (launches, zero) = (Launches::default(), Instant::now());
+        for start in [0, 1000].map(|ms| zero + Duration::from_millis(ms)) {
+            launches.add("a", start);
+            assert!(launches.blame_one(start));
+        }
     }
 }

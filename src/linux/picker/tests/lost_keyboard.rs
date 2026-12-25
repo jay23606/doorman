@@ -33,7 +33,7 @@ fn a_dismissed_picker_or_a_browser_that_cannot_start_takes_no_keyboard() {
 #[gtk::test]
 fn the_picker_listens_for_the_browser_that_takes_the_keyboard() {
     let picker = shown("listens").picker;
-    picker.launches.add(Instant::now());
+    picker.launches.add("a", Instant::now());
     // Under weston no window ever has the keyboard: this only says so.
     picker.window.notify("is-active");
     assert!(!has_one_to_blame(&picker, 1));
