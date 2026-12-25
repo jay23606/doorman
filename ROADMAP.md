@@ -28,8 +28,6 @@ Left to do:
   reported paths, and none has been run.
 - Scroll the rows while one is dragged to their edge. With more than ten
   rows, or than fit the screen, a row can only be dropped on one that shows.
-- List a Flatpak installed both system-wide and for your user once, not
-  twice.
 
 ## Stale Safari profiles
 

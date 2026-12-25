@@ -8,6 +8,7 @@
 
 ### Fixed
 
+- Linux: a Flatpak installed both system-wide and for the user is listed once, not twice.
 - Linux: the picker could fail to appear, with IBus and without GVfs.
 - Linux: a link was lost when the browser picked for it could not be started.
 - Linux: a picker with no browser or no match to show says so.
