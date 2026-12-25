@@ -5,9 +5,9 @@ use super::avatar;
 use doorman::choice::Choice;
 use gtk::{pango, prelude::*};
 
-/// A row for `choice`, showing its Ctrl shortcut if it has one and why it
-/// could not be opened if it was tried.
-pub fn choice_row(choice: &Choice, shortcut: Option<usize>, failure: Option<&str>) -> gtk::Box {
+/// A row for `choice`, showing the digit that opens it with Ctrl if it has
+/// one and why it could not be opened if it was tried.
+pub fn choice_row(choice: &Choice, digit: Option<u32>, failure: Option<&str>) -> gtk::Box {
     let row = gtk::Box::new(gtk::Orientation::Horizontal, 12);
     row.add_css_class("choice");
     row.append(&avatar::choice_icon(choice));
@@ -16,8 +16,8 @@ pub fn choice_row(choice: &Choice, shortcut: Option<usize>, failure: Option<&str
         titles.append(&failure_line(reason));
     }
     row.append(&titles);
-    if let Some(number) = shortcut {
-        row.append(&label(&format!("Ctrl+{number}"), "hint"));
+    if let Some(digit) = digit {
+        row.append(&label(&format!("Ctrl+{digit}"), "hint"));
     }
     row.append(&handle());
     row

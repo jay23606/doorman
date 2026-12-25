@@ -149,8 +149,10 @@ fn escape_closes_without_opening_anything() {
     assert!(shown.finished.get() && !shown.opened.iter().any(|f| f.exists()));
 }
 
+mod ctrl_0;
 mod dragged_row;
 mod empty_list;
 mod failed_row;
 mod lost_keyboard;
 mod many_rows;
+mod ten_rows;

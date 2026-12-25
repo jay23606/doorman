@@ -1,7 +1,10 @@
 //! Shows real lists and checks how tall they are and what they scroll to.
 
 use super::*;
-use crate::linux::testing::{wait_for_layout, wait_until};
+use crate::linux::{
+    height_limit::natural_height,
+    testing::{row_as_tall_as, wait_for_layout, wait_until},
+};
 
 const ROW: i32 = 50;
 
@@ -14,9 +17,7 @@ fn list_of(count: i32) -> (gtk::ListBox, gtk::ScrolledWindow) {
 }
 
 fn tall_row() -> gtk::ListBoxRow {
-    // Without the theme's padding, which would add to the height.
-    let row = gtk::ListBoxRow::builder().css_name("plain-row");
-    row.height_request(ROW).build()
+    row_as_tall_as(ROW)
 }
 
 /// Ten rows on screen, in room for three.
@@ -52,13 +53,6 @@ fn is_as_wide_as_its_rows() {
     list.row_at_index(0).unwrap().set_child(Some(&name));
     let width = |widget: &gtk::Widget| widget.measure(gtk::Orientation::Horizontal, -1);
     assert_eq!(width(rows.upcast_ref()), width(list.upcast_ref()));
-}
-
-#[test]
-fn the_lowest_screen_limits_the_rows_to_what_the_rest_leaves() {
-    assert_eq!(tallest_rows(vec![1600, 1080, 1440], 117), Some(923));
-    assert_eq!(tallest_rows(vec![200], 117), Some(60));
-    assert_eq!(tallest_rows(vec![], 117), None);
 }
 
 #[gtk::test]

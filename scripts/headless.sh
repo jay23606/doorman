@@ -4,7 +4,9 @@
 set -eu
 runtime=$(mktemp -d)
 export XDG_RUNTIME_DIR="$runtime"
-weston --backend=headless --socket=doorman-test >"$runtime/weston.log" 2>&1 &
+# Without --idle-time=0 it blanks the screen after five minutes with no input,
+# as long mutant runs take, and then lays no window out.
+weston --backend=headless --idle-time=0 --socket=doorman-test >"$runtime/weston.log" 2>&1 &
 weston=$!
 trap 'kill $weston' EXIT
 for _ in $(seq 50); do

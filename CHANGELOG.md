@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Changed
+
+- Linux: at most ten rows show and the rest scroll; Ctrl+0 opens the tenth.
+
 ### Fixed
 
 - Linux: the picker could fail to appear, with IBus and without GVfs.

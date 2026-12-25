@@ -1,7 +1,6 @@
 //! The window of one picker: a search field, the link being opened, a line,
-//! then the rows, which scroll when the screen has no room for them all.
+//! then the rows, which scroll when there are more than show at once.
 
-use super::scrolled_rows;
 use gtk::{pango, prelude::*};
 
 const WIDTH: i32 = 600;
@@ -27,16 +26,14 @@ fn unseen_parent() -> gtk::Window {
     parent
 }
 
-pub fn content(search: &gtk::Entry, url: &str, rows: &gtk::ListBox) -> gtk::Box {
+pub fn content(search: &gtk::Entry, url: &str, rows: &gtk::ScrolledWindow) -> gtk::Box {
     let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
     content.add_css_class("picker");
     content.set_width_request(WIDTH);
     content.append(search);
     content.append(&link_label(url));
     content.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-    let rows = scrolled_rows::scrolled(rows);
-    content.append(&rows);
-    scrolled_rows::fit_to_screen(&content, &rows);
+    content.append(rows);
     content
 }
 
@@ -78,7 +75,7 @@ mod tests {
 
     #[gtk::test]
     fn shows_the_search_field_then_the_link_then_the_rows() {
-        let (search, rows) = (search_entry(), gtk::ListBox::new());
+        let (search, rows) = (search_entry(), gtk::ScrolledWindow::new());
         let url = "https://example.com/a/long/path";
         let content = content(&search, url, &rows);
         let children: Vec<_> =
@@ -88,8 +85,7 @@ mod tests {
         let link = children[1].downcast_ref::<gtk::Label>().expect("the link");
         assert_eq!(link.text(), url);
         assert_eq!(link.ellipsize(), pango::EllipsizeMode::Middle);
-        assert!(children[3].is::<gtk::ScrolledWindow>());
-        assert!(rows.is_ancestor(&children[3]));
+        assert_eq!(children[3], rows.upcast::<gtk::Widget>());
     }
 
     #[gtk::test]
