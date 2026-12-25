@@ -8,6 +8,7 @@
 - Linux: a link was lost when the browser picked for it could not be started.
 - Linux: a picker with no browser or no match to show says so.
 - Linux: with more rows than fit the screen, the search field was off it.
+- Linux: a browser just opened took the keyboard from the next link's picker.
 - macOS: a link was lost when the browser of its rule failed to open it.
 
 ## 0.3.0 - 2026-12-18

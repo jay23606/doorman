@@ -18,5 +18,5 @@ pub fn write_rules(scratch: &Scratch) -> PathBuf {
 }
 
 pub fn look_for_a_rule(file: &Path) {
-    assert!(!open_by_rule(file, "https://example.com", None, &[]));
+    assert!(open_by_rule(file, "https://example.com", None, &[]).is_none());
 }

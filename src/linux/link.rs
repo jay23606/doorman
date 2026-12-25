@@ -21,10 +21,12 @@ impl Link {
         }
     }
 
-    /// Open it as the rules in `file` say. False when the picker has to ask.
-    pub fn opened_by_rule(&self, file: &Path, choices: &[Choice]) -> bool {
+    /// Open it as the rules in `file` say, with the row returned. None when
+    /// the picker has to ask.
+    pub fn open_by_rule<'a>(&self, file: &Path, choices: &'a [Choice]) -> Option<&'a Choice> {
         // No sender: nothing on Linux says which app a link came from.
-        !self.asks_for_picker && rules::open_by_rule(file, &self.url, None, choices)
+        let by_rule = || rules::open_by_rule(file, &self.url, None, choices);
+        (!self.asks_for_picker).then(by_rule).flatten()
     }
 }
 

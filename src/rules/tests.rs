@@ -45,10 +45,15 @@ fn file(name: &str, json: &str) -> PathBuf {
 }
 
 fn opens(name: &str, json: &str, choices: &[Choice]) -> bool {
+    row_opened(name, json, choices).is_some()
+}
+
+/// The row that opens the link under the rules in `json`.
+fn row_opened<'a>(name: &str, json: &str, choices: &'a [Choice]) -> Option<&'a Choice> {
     let file = file(name, json);
-    let opened = open_by_rule(&file, LINK, None, choices);
+    let row = open_by_rule(&file, LINK, None, choices);
     fs::remove_file(file).unwrap();
-    opened
+    row
 }
 
 /// What a caller hears of the program a rule starts for a row that opens
@@ -61,7 +66,7 @@ fn hears(name: &str, opener: Target) -> Option<Result<(), String>> {
     };
     let (tell, told) = mpsc::channel();
     let on_exit = move |ended| tell.send(ended).unwrap();
-    let started = open_by_rule_then(&file, LINK, None, &[row], on_exit);
+    let started = open_by_rule_then(&file, LINK, None, &[row], on_exit).is_some();
     fs::remove_file(file).unwrap();
     // Nothing is told of a program that never started, and never will be.
     let heard = told.recv().ok();
@@ -177,6 +182,14 @@ fn opens_with_the_first_rule_that_matches() {
         brave(None, PROGRAM_THAT_EXITS),
     ];
     assert!(opens("first", json, &rows));
+}
+
+#[test]
+fn tells_which_row_opened_the_link() {
+    let rows = ["Home", "Work"].map(|p| brave(Some(p), PROGRAM_THAT_EXITS));
+    let json = r#"[{"browser":"Brave","profile":"Work"}]"#;
+    let row = row_opened("which", json, &rows);
+    assert_eq!(row.map(Choice::title), Some("Work"));
 }
 
 #[test]

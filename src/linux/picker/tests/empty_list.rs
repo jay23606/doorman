@@ -12,8 +12,7 @@ const NO_MATCH: &str = "Nothing matches your search.";
 fn shown_without_browsers() -> (Rc<Picker>, Rc<Cell<bool>>) {
     let finished = Rc::new(Cell::new(false));
     let done = finished.clone();
-    let url = "https://x.example".into();
-    let picker = show(&application(), url, vec![], move || done.set(true));
+    let picker = show_alone(vec![], move || done.set(true));
     (picker, finished)
 }
 

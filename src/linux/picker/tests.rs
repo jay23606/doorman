@@ -8,7 +8,6 @@ use std::{
     cell::Cell,
     fs,
     path::{Path, PathBuf},
-    sync::Mutex,
     thread,
     time::Duration,
 };
@@ -31,14 +30,19 @@ struct Shown {
     opened: [PathBuf; 2],
 }
 
+/// A picker with no link opened before it.
+fn show_alone(choices: Vec<Choice>, on_finish: impl Fn() + 'static) -> Rc<Picker> {
+    let url = "https://x.example".into();
+    show(&application(), url, choices, Rc::default(), on_finish)
+}
+
 fn shown(test: &str) -> Shown {
     let file = |n| std::env::temp_dir().join(format!("doorman-{test}-{n}-{}", std::process::id()));
     let opened = [file(1), file(2)];
     let choices = vec![recording("Home", &opened[0]), recording("Work", &opened[1])];
     let finished = Rc::new(Cell::new(false));
     let done = finished.clone();
-    let url = "https://x.example".into();
-    let picker = show(&application(), url, choices, move || done.set(true));
+    let picker = show_alone(choices, move || done.set(true));
     Shown {
         picker,
         finished,
@@ -73,7 +77,7 @@ fn grab(list: &gtk::ListBox, at: gtk::graphene::Point) -> glib::Value {
 /// Whether the picker took it.
 fn press_in_window(picker: &Picker, key: gdk::Key, modifiers: gdk::ModifierType) -> bool {
     let ours = controllers::<gtk::EventController>(&picker.window)
-        .find(|c| c.name().as_deref() == Some(KEYS))
+        .find(|c| c.name().as_deref() == Some(events::KEYS))
         .expect("the window listens to keys");
     let args: [&dyn ToValue; 3] = [&key.into_glib(), &0u32, &modifiers];
     ours.emit_by_name::<bool>("key-pressed", &args)
@@ -145,54 +149,8 @@ fn escape_closes_without_opening_anything() {
     assert!(shown.finished.get() && !shown.opened.iter().any(|f| f.exists()));
 }
 
-#[gtk::test]
-fn a_dropped_row_takes_the_new_place_and_the_order_is_kept() {
-    static KEPT: Mutex<String> = Mutex::new(String::new());
-    let shown = shown("dropped");
-    shown.picker.keep_order.set(|choices| {
-        *KEPT.lock().unwrap() = choices.iter().map(Choice::title).collect();
-    });
-    let list = shown.picker.rows.widget();
-    wait_for_layout(list);
-    let target = controllers::<gtk::DropTarget>(list).next().unwrap();
-    // The drag carries the choice of the row grabbed, by its handle.
-    let carried = grab(list, handle_at(list, 1));
-    let drop = |value: &glib::Value| {
-        let value = glib::BoxedValue(value.clone());
-        target.emit_by_name::<bool>("drop", &[&value, &0f64, &1f64])
-    };
-    assert!(drop(&carried));
-    assert_eq!(*KEPT.lock().unwrap(), "WorkHome");
-    // Dropped where it already is, once the rebuilt rows are laid out,
-    // nothing is kept.
-    wait_for_layout(&list.row_at_index(0).unwrap());
-    KEPT.lock().unwrap().clear();
-    assert!(drop(&0u32.to_value()));
-    assert_eq!(*KEPT.lock().unwrap(), "");
-    // Onto itself, or below the rows, nothing moves.
-    assert!(!shown.picker.move_row(0, 0));
-    assert!(!shown.picker.move_row(0, 5));
-    // The row dropped stays highlighted.
-    shown.picker.search.emit_activate();
-    assert_eq!(recorded(&shown.opened[1]), "https://x.example");
-}
-
-#[gtk::test]
-fn a_row_dragged_while_searching_moves_among_all_rows() {
-    let titles = ["Home", "Work", "Wonder"];
-    let choices = titles.map(|t| choice(t, None)).into();
-    let picker = show(&application(), "https://x.example".into(), choices, || {});
-    picker.keep_order.set(|_| {});
-    picker.search.set_text("W");
-    let list = picker.rows.widget();
-    wait_for_layout(list);
-    // Wonder, second on screen, onto Work, first on screen; Home is hidden.
-    let carried = picker.rows.choice_at(1).unwrap();
-    assert!(picker.move_row(carried, 0));
-    let order: String = picker.choices.borrow().iter().map(Choice::title).collect();
-    assert_eq!(order, "HomeWonderWork");
-}
-
+mod dragged_row;
 mod empty_list;
 mod failed_row;
+mod lost_keyboard;
 mod many_rows;
