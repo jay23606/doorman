@@ -37,7 +37,8 @@ impl HeightLimit {
     /// Set the limit by the rows now in `list`, the one that scrolls. For
     /// each time they change.
     pub fn fit(&self, list: &gtk::ListBox) {
-        let limits = self.screen.into_iter().chain(ten_rows(list));
+        let ten_rows = height_of_first_ten_if_more(list);
+        let limits = self.screen.into_iter().chain(ten_rows);
         let height = limits.min().unwrap_or(NO_LIMIT);
         self.rows.set_max_content_height(height);
     }
@@ -46,7 +47,7 @@ impl HeightLimit {
 /// How tall `list` would be with its first ten rows only, if it has more.
 /// Measured, since that depends on the theme and its fonts, and a row that
 /// could not be opened, with its third line, can be taller than the others.
-fn ten_rows(list: &gtk::ListBox) -> Option<i32> {
+fn height_of_first_ten_if_more(list: &gtk::ListBox) -> Option<i32> {
     let past_ten = (MOST_ROWS..).map_while(|position| list.row_at_index(position));
     let heights = past_ten.map(|row| natural_height(&row));
     let past_ten = heights.reduce(|sum, height| sum + height)?;
