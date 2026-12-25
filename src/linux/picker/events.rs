@@ -1,5 +1,5 @@
 //! What a picker listens to: typing, clicks, drags, keys, its window closing
-//! and a browser taking the keyboard.
+//! and the loss of the keyboard.
 
 use super::Picker;
 use crate::linux::{drag, lost_keyboard};
@@ -70,9 +70,9 @@ fn listen_to_close(picker: &Rc<Picker>) {
     });
 }
 
-/// Have a picker that lost the keyboard to a browser just started ask the
-/// window manager for it.
+/// Have a picker that loses the keyboard just after a launch ask the window
+/// manager for it.
 fn listen_to_lost_keyboard(picker: &Rc<Picker>) {
     let launches = picker.launches.clone();
-    lost_keyboard::on_taken_by_browser(&picker.window, launches, GtkWindowExt::present);
+    lost_keyboard::when_lost_after_launch(&picker.window, launches, GtkWindowExt::present);
 }

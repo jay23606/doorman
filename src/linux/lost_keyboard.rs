@@ -1,5 +1,6 @@
-//! Notices when a browser that was just started takes the keyboard from a
-//! picker, as opposed to a person leaving it for another window.
+//! Notices when a picker loses the keyboard at a time when a browser that was
+//! just given a link may be why. Nothing says who took it: a person who leaves
+//! the picker at such a time looks the same.
 
 use super::launches::Launches;
 use gtk::prelude::*;
@@ -7,7 +8,7 @@ use std::{rc::Rc, time::Instant};
 
 /// Have `take_back` run each time `picker` loses the keyboard and one of
 /// `launches` may be why.
-pub fn on_taken_by_browser(
+pub fn when_lost_after_launch(
     picker: &gtk::ApplicationWindow,
     launches: Rc<Launches>,
     take_back: impl Fn(&gtk::ApplicationWindow) + 'static,
@@ -31,15 +32,15 @@ mod tests {
     use std::cell::Cell;
 
     /// Whether the keyboard is taken back when a window, `shown` or not, hears
-    /// that it has none, a browser having been `started` or not. Under weston
+    /// that it has none, a row having just been `launched` or not. Under weston
     /// no window ever has it, so the test only has to say so.
-    fn is_taken_back(started: bool, shown: bool) -> bool {
+    fn is_taken_back(launched: bool, shown: bool) -> bool {
         let window = gtk::ApplicationWindow::new(&application());
         let launches = Rc::new(Launches::default());
-        started.then(|| launches.add("a", Instant::now()));
+        launched.then(|| launches.add("a", Instant::now()));
         let taken = Rc::new(Cell::new(false));
         let take = taken.clone();
-        on_taken_by_browser(&window, launches, move |_| take.set(true));
+        when_lost_after_launch(&window, launches, move |_| take.set(true));
         window.set_visible(shown);
         window.notify("is-active");
         window.destroy();
@@ -47,12 +48,12 @@ mod tests {
     }
 
     #[gtk::test]
-    fn takes_the_keyboard_back_from_a_browser_that_was_started() {
+    fn takes_the_keyboard_back_just_after_a_launch() {
         assert!(is_taken_back(true, true));
     }
 
     #[gtk::test]
-    fn leaves_the_keyboard_alone_when_no_browser_was_started() {
+    fn leaves_the_keyboard_alone_without_a_launch() {
         assert!(!is_taken_back(false, true));
     }
 
