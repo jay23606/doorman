@@ -150,7 +150,7 @@ impl Picker {
     fn show_matching_rows(&self) {
         self.rows
             .show_matching(&self.choices.borrow(), &self.search.text());
-        self.height_limit.apply();
+        self.height_limit.fit(self.rows.widget());
     }
 }
 

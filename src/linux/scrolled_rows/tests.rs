@@ -3,7 +3,7 @@
 use super::*;
 use crate::linux::{
     height_limit::natural_height,
-    testing::{wait_for_layout, wait_until},
+    testing::{row_as_tall_as, wait_for_layout, wait_until},
 };
 
 const ROW: i32 = 50;
@@ -17,9 +17,7 @@ fn list_of(count: i32) -> (gtk::ListBox, gtk::ScrolledWindow) {
 }
 
 fn tall_row() -> gtk::ListBoxRow {
-    // Without the theme's padding, which would add to the height.
-    let row = gtk::ListBoxRow::builder().css_name("plain-row");
-    row.height_request(ROW).build()
+    row_as_tall_as(ROW)
 }
 
 /// Ten rows on screen, in room for three.

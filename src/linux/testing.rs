@@ -21,6 +21,13 @@ pub fn choice(title: &str, picture: Option<Picture>) -> Choice {
     }
 }
 
+/// An empty row `height` pixels tall.
+pub fn row_as_tall_as(height: i32) -> gtk::ListBoxRow {
+    // Without the theme's padding, which would add to the height.
+    let row = gtk::ListBoxRow::builder().css_name("plain-row");
+    row.height_request(height).build()
+}
+
 /// A started application of its own, apart from any Doorman running.
 pub fn application() -> gtk::Application {
     // GTK exports each application once per name in a process.

@@ -1,7 +1,10 @@
-//! Keeps the picker within the screen, by how tall its rows get before they
-//! scroll.
+//! How tall the rows get before they scroll: ten of them, or fewer on a
+//! screen with no room for ten.
 
 use gtk::{gdk, prelude::*};
+
+/// How many rows show at once: as many as have a digit to open them.
+const MOST_ROWS: i32 = 10;
 
 /// What the picker leaves free of a screen's height, for the bar or panel a
 /// desktop keeps there. GTK 4 does not say how tall that is.
@@ -21,9 +24,9 @@ pub struct HeightLimit {
 }
 
 impl HeightLimit {
-    /// The limit that keeps `picker`, which holds `rows`, within the screen.
-    /// Nothing says which screen a window will be put on, so the lowest one
-    /// counts.
+    /// The limit of `rows`, which also keeps the `picker` around them within
+    /// the screen. Nothing says which screen a window will be put on, so the
+    /// lowest one counts.
     pub fn within_screen(picker: &gtk::Box, rows: &gtk::ScrolledWindow) -> Self {
         let others = natural_height(picker) - natural_height(rows);
         let screen = tallest_rows(screen_heights(), others);
@@ -31,10 +34,23 @@ impl HeightLimit {
         Self { rows, screen }
     }
 
-    pub fn apply(&self) {
-        let height = self.screen.unwrap_or(NO_LIMIT);
+    /// Set the limit by the rows now in `list`, the one that scrolls. For
+    /// each time they change.
+    pub fn fit(&self, list: &gtk::ListBox) {
+        let limits = self.screen.into_iter().chain(ten_rows(list));
+        let height = limits.min().unwrap_or(NO_LIMIT);
         self.rows.set_max_content_height(height);
     }
+}
+
+/// How tall `list` would be with its first ten rows only, if it has more.
+/// Measured, since that depends on the theme and its fonts, and a row that
+/// could not be opened, with its third line, can be taller than the others.
+fn ten_rows(list: &gtk::ListBox) -> Option<i32> {
+    let past_ten = (MOST_ROWS..).map_while(|position| list.row_at_index(position));
+    let heights = past_ten.map(|row| natural_height(&row));
+    let past_ten = heights.reduce(|sum, height| sum + height)?;
+    Some(natural_height(list) - past_ten)
 }
 
 pub fn natural_height(widget: &impl IsA<gtk::Widget>) -> i32 {

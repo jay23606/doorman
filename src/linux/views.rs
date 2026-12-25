@@ -1,5 +1,5 @@
 //! The window of one picker: a search field, the link being opened, a line,
-//! then the rows, which scroll when the screen has no room for them all.
+//! then the rows, which scroll when there are more than show at once.
 
 use gtk::{pango, prelude::*};
 
